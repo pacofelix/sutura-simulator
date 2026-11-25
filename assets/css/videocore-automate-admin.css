@@ -1,0 +1,123 @@
+.videocore-automate-tabs .nav-tab-wrapper {
+    margin-bottom: 0;
+}
+
+.videocore-automate-panel {
+    max-width: 1100px;
+    padding: 16px 0;
+}
+
+.videocore-automate-panel[hidden] {
+    display: none !important;
+}
+
+.videocore-automate-results-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 34%) 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+@media (max-width: 960px) {
+    .videocore-automate-results-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.videocore-automate-results-list {
+    max-height: 520px;
+    overflow: auto;
+    border: 1px solid #c3c4c7;
+    background: #fff;
+}
+
+.videocore-automate-results-list button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px 4px;
+    border: none;
+    background: #fff;
+    cursor: pointer;
+}
+
+.videocore-automate-results-list .videocore-automate-result {
+    border-bottom: 1px solid #f0f0f1;
+}
+
+.videocore-automate-compare {
+    display: inline-block;
+    margin: 0 12px 10px;
+    font-size: 12px;
+}
+
+.videocore-automate-results-list button:hover,
+.videocore-automate-results-list button.is-active {
+    background: #f0f6fc;
+}
+
+.videocore-automate-results-list .meta {
+    display: block;
+    font-size: 11px;
+    color: #646970;
+    margin-top: 4px;
+}
+
+.videocore-automate-detail {
+    border: 1px solid #c3c4c7;
+    background: #fff;
+    padding: 12px 16px;
+}
+
+.videocore-automate-segment-player {
+    margin: 8px 0 12px;
+    max-width: 100%;
+}
+
+.videocore-automate-segment-video {
+    display: block;
+    width: 100%;
+    max-width: 720px;
+    max-height: 405px;
+    background: #000;
+    border-radius: 2px;
+}
+
+.videocore-automate-segment-now {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: #50575e;
+}
+
+.videocore-automate-segment-now--error {
+    color: #b32d2e;
+}
+
+.videocore-automate-segments {
+    margin: 12px 0 0;
+    padding-left: 1.2em;
+    list-style: disc;
+}
+
+.videocore-automate-segments li {
+    margin: 6px 0;
+}
+
+.videocore-automate-segments a.is-active {
+    font-weight: 600;
+    color: #2271b1;
+}
+
+.videocore-automate-segment-dl {
+    font-size: 12px;
+    margin-left: 6px;
+}
+
+.videocore-automate-log {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    padding: 12px;
+    max-width: 1100px;
+    min-height: 120px;
+    white-space: pre-wrap;
+}
