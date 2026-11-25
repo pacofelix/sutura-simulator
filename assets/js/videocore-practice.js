@@ -14,15 +14,16 @@
         var view = document.getElementById('videocore-practice-view');
         var guide = document.getElementById('videocore-practice-guide');
         var guideBox = document.getElementById('videocore-practice-guide-box');
-        var guideToggle = document.getElementById('videocore-practice-guide-toggle');
         var guideCheck = document.getElementById('videocore-practice-guide-check');
         var guideLabel = document.getElementById('videocore-practice-guide-label');
         var rec = document.getElementById('videocore-practice-rec');
         var timeEl = document.getElementById('videocore-practice-time');
         var countEl = document.getElementById('videocore-practice-count');
         var camera = document.getElementById('videocore-practice-camera');
-        var hint = document.getElementById('videocore-practice-hint');
         var statusEl = document.getElementById('videocore-practice-status');
+        var statusText = document.getElementById('videocore-practice-status-text');
+        var prepareEl = document.getElementById('videocore-practice-prepare');
+        var doneEl = document.getElementById('videocore-practice-done');
         var mainBtn = document.getElementById('videocore-practice-main');
         var secondaryBtn = document.getElementById('videocore-practice-secondary');
         var useBtn = document.getElementById('videocore-practice-use');
@@ -35,9 +36,6 @@
             return;
         }
 
-        if (hint) {
-            hint.textContent = i18n.hint || '';
-        }
         if (guideLabel) {
             guideLabel.textContent = i18n.guide || 'Ver guía del corte';
         }
@@ -70,7 +68,16 @@
         var polling = false;
         var pollFailures = 0;
 
+        function markState(next) {
+            mode = next;
+            root.dataset.state = next;
+        }
+
         function setStatus(text) {
+            if (statusText) {
+                statusText.textContent = text || '';
+                return;
+            }
             if (statusEl) {
                 statusEl.textContent = text || '';
             }
@@ -172,8 +179,8 @@
             if (guide) {
                 guide.hidden = !show;
             }
-            if (guideToggle) {
-                guideToggle.hidden = !framing;
+            if (guideCheck) {
+                guideCheck.disabled = mode === 'countdown' || mode === 'recording';
             }
             if (show) {
                 layoutGuide();
@@ -249,10 +256,13 @@
                 countEl.hidden = true;
                 countEl.textContent = '';
             }
+            if (prepareEl) {
+                prepareEl.hidden = true;
+            }
         }
 
         function paintIdle(message) {
-            mode = 'idle';
+            markState(message ? 'error' : 'idle');
             clearCountdown();
             mainBtn.hidden = false;
             mainBtn.disabled = false;
@@ -268,6 +278,9 @@
             if (againBtn) {
                 againBtn.hidden = true;
             }
+            if (doneEl) {
+                doneEl.hidden = true;
+            }
             if (rec) {
                 rec.hidden = true;
             }
@@ -276,7 +289,7 @@
         }
 
         function paintLive() {
-            mode = 'live';
+            markState('live');
             clearCountdown();
             if (timer) {
                 clearInterval(timer);
@@ -303,13 +316,16 @@
             if (againBtn) {
                 againBtn.hidden = true;
             }
+            if (doneEl) {
+                doneEl.hidden = true;
+            }
             video.controls = false;
             setStatus(i18n.logCamera || 'Cámara lista.');
             applyMirror();
         }
 
         function paintReview() {
-            mode = 'review';
+            markState('review');
             clearCountdown();
             if (rec) {
                 rec.hidden = true;
@@ -333,7 +349,11 @@
                 view.classList.remove('is-mirror');
             }
             syncGuide();
-            setStatus(i18n.review || 'Toma lista.');
+            if (doneEl) {
+                doneEl.hidden = false;
+                doneEl.textContent = i18n.review || 'La grabación terminó. Úsala para el análisis o repite la toma.';
+            }
+            setStatus(i18n.review || 'La grabación terminó. Úsala para el análisis o repite la toma.');
         }
 
         function fillDevices() {
@@ -467,6 +487,10 @@
                 paintReview();
             };
             mode = 'recording';
+            markState('recording');
+            if (prepareEl) {
+                prepareEl.hidden = true;
+            }
             if (rec) {
                 rec.hidden = false;
             }
@@ -522,6 +546,9 @@
                 countEl.hidden = false;
                 countEl.textContent = String(countdownLeft);
             }
+            if (prepareEl) {
+                prepareEl.hidden = false;
+            }
             playTone(520, 0.08);
             countdownLeft -= 1;
             countdownTimer = setTimeout(showCountStep, 1000);
@@ -532,7 +559,7 @@
                 return;
             }
             ensureAudio();
-            mode = 'countdown';
+            markState('countdown');
             countdownLeft = 3;
             camera.disabled = true;
             mainBtn.hidden = true;
@@ -753,6 +780,25 @@
         window.addEventListener('pagehide', function () {
             clearCountdown();
             stopStream();
+        });
+        window.addEventListener('beforeunload', function (event) {
+            if (mode !== 'countdown' && mode !== 'recording') {
+                return;
+            }
+            event.preventDefault();
+            event.returnValue = '';
+        });
+        document.addEventListener('click', function (event) {
+            if (mode !== 'countdown' && mode !== 'recording') {
+                return;
+            }
+            var link = event.target.closest('a[href]');
+            if (!link || !link.closest('.videocore-shell')) {
+                return;
+            }
+            if (!window.confirm(i18n.leave || 'Si sales ahora, la grabación en curso se perderá. ¿Quieres salir?')) {
+                event.preventDefault();
+            }
         });
 
         requestCamera('');

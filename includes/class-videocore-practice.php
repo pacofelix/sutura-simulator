@@ -43,6 +43,8 @@ final class VideoCore_Practice
         add_shortcode('videocore_practice_results', [$this, 'render_results']);
         add_action('wp_enqueue_scripts', [$this, 'register_assets']);
         add_action('wp_enqueue_scripts', [$this, 'maybe_enqueue_assets']);
+        add_filter('body_class', [$this, 'shell_body_class']);
+        add_filter('the_content', [$this, 'wrap_shell'], 12);
     }
 
     public function register_assets(): void
@@ -90,6 +92,10 @@ final class VideoCore_Practice
             return;
         }
 
+        if ($this->is_shell_page($post)) {
+            wp_enqueue_style('videocore-practice');
+        }
+
         if (has_shortcode($post->post_content, 'videocore_practice')) {
             wp_enqueue_style('videocore-practice');
             wp_enqueue_script('videocore-practice');
@@ -125,17 +131,18 @@ final class VideoCore_Practice
                 'needLogin' => __('Debes iniciar sesión para practicar.', 'videocore'),
                 'activate' => __('Activar cámara', 'videocore'),
                 'start' => __('Iniciar grabación', 'videocore'),
-                'stop' => __('Detener', 'videocore'),
+                'stop' => __('Detener grabación', 'videocore'),
                 'use' => __('Usar esta toma', 'videocore'),
                 'again' => __('Repetir', 'videocore'),
                 'cancel' => __('Cancelar', 'videocore'),
                 'back' => __('Volver a la práctica', 'videocore'),
                 'camera' => __('Cámara', 'videocore'),
-                'guide' => __('Ver guía del corte', 'videocore'),
-                'hint' => __('Al iniciar verás una cuenta de 3. En el sonido inserta la aguja. En el último nudo quédate quieto 5 segundos y después detén.', 'videocore'),
-                'countdown' => __('Cuenta regresiva. En el sonido, inserta la aguja.', 'videocore'),
-                'recording' => __('Grabando. En la tensión del último nudo quédate quieto 5 segundos y después detén.', 'videocore'),
-                'review' => __('Toma lista. Úsala o repite la grabación.', 'videocore'),
+                'guide' => __('Mostrar guía de posicionamiento', 'videocore'),
+                'prepare' => __('Prepárate', 'videocore'),
+                'countdown' => __('Prepárate. En el sonido, inserta la aguja.', 'videocore'),
+                'recording' => __('Grabando. En el último nudo permanece inmóvil cinco segundos y después detén.', 'videocore'),
+                'review' => __('La grabación terminó. Úsala para el análisis o repite la toma.', 'videocore'),
+                'leave' => __('Si sales ahora, la grabación en curso se perderá. ¿Quieres salir?', 'videocore'),
                 'processing' => __('Procesando la práctica', 'videocore'),
                 'denied' => __('El navegador bloqueó la cámara. Permite el acceso y vuelve a intentar.', 'videocore'),
                 'insecure' => __('La cámara solo está disponible en HTTPS o en localhost.', 'videocore'),
@@ -153,6 +160,176 @@ final class VideoCore_Practice
                 'logError' => __('El análisis se detuvo.', 'videocore'),
             ],
         ];
+    }
+
+    /**
+     * @param list<string> $classes
+     * @return list<string>
+     */
+    public function shell_body_class(array $classes): array
+    {
+        if ($this->is_shell_page()) {
+            $classes[] = 'videocore-shell-page';
+        }
+
+        return $classes;
+    }
+
+    public function wrap_shell(string $content): string
+    {
+        if (!is_singular() || !in_the_loop() || !is_main_query()) {
+            return $content;
+        }
+
+        $post = get_post();
+        if (!$post instanceof WP_Post || !$this->is_shell_page($post)) {
+            return $content;
+        }
+
+        return $this->render_header($post) . $content . $this->render_footer();
+    }
+
+    private function is_shell_page(?WP_Post $post = null): bool
+    {
+        $post = $post ?? get_post();
+        if (!$post instanceof WP_Post || $post->post_type !== 'page') {
+            return false;
+        }
+
+        if (in_array((int) $post->ID, $this->shell_ids(), true)) {
+            return true;
+        }
+
+        return has_shortcode($post->post_content, 'videocore_practice')
+            || has_shortcode($post->post_content, 'videocore_practice_results');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function shell_ids(): array
+    {
+        $ids = [];
+        $home = get_page_by_path('home');
+        if ($home instanceof WP_Post) {
+            $ids[] = (int) $home->ID;
+        }
+
+        foreach (['videocore_practice_page_id', 'videocore_practice_results_page_id'] as $option) {
+            $id = (int) get_option($option);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    private function active_section(WP_Post $post): string
+    {
+        $practice = (int) get_option('videocore_practice_page_id');
+        if (
+            ($practice > 0 && (int) $post->ID === $practice)
+            || has_shortcode($post->post_content, 'videocore_practice')
+        ) {
+            return 'practice';
+        }
+
+        $home = get_page_by_path('home');
+        if ($home instanceof WP_Post && (int) $post->ID === (int) $home->ID) {
+            return 'home';
+        }
+
+        return '';
+    }
+
+    private function page_url(string $option, string $slug): string
+    {
+        $id = (int) get_option($option);
+        if ($id > 0) {
+            $url = get_permalink($id);
+            if (is_string($url) && $url !== '') {
+                return $url;
+            }
+        }
+
+        $page = get_page_by_path($slug);
+        if ($page instanceof WP_Post) {
+            $url = get_permalink($page);
+            if (is_string($url) && $url !== '') {
+                return $url;
+            }
+        }
+
+        return home_url('/');
+    }
+
+    private function render_header(WP_Post $post): string
+    {
+        $active = $this->active_section($post);
+        $items = [
+            'home' => [__('Inicio', 'videocore'), $this->page_url('', 'home')],
+            'practice' => [__('Nueva práctica', 'videocore'), $this->page_url('videocore_practice_page_id', 'practica')],
+        ];
+        $home = get_page_by_path('home');
+        if ($home instanceof WP_Post) {
+            $url = get_permalink($home);
+            if (is_string($url) && $url !== '') {
+                $items['home'][1] = $url;
+            }
+        }
+
+        ob_start();
+        ?>
+        <header class="videocore-shell">
+            <a class="videocore-shell__brand" href="<?php echo esc_url($items['home'][1]); ?>">
+                <span class="videocore-shell__mark" aria-hidden="true">S</span>
+                <span>
+                    <strong><?php esc_html_e('Simulación de sutura', 'videocore'); ?></strong>
+                    <small><?php esc_html_e('Práctica guiada', 'videocore'); ?></small>
+                </span>
+            </a>
+            <div class="videocore-shell__tools">
+                <nav class="videocore-shell__nav" aria-label="<?php esc_attr_e('Secciones del simulador', 'videocore'); ?>">
+                    <?php foreach ($items as $key => $item) : ?>
+                        <a href="<?php echo esc_url($item[1]); ?>"<?php echo $active === $key ? ' aria-current="page" class="is-active"' : ''; ?>>
+                            <?php echo esc_html($item[0]); ?>
+                        </a>
+                    <?php endforeach; ?>
+                </nav>
+                <?php if (is_user_logged_in()) : ?>
+                    <p class="videocore-shell__account">
+                        <span><?php echo esc_html(wp_get_current_user()->display_name); ?></span>
+                        <a href="<?php echo esc_url(get_edit_profile_url()); ?>"><?php esc_html_e('Perfil', 'videocore'); ?></a>
+                        <a href="<?php echo esc_url(wp_logout_url(get_permalink($post) ?: home_url('/'))); ?>"><?php esc_html_e('Cerrar sesión', 'videocore'); ?></a>
+                    </p>
+                <?php endif; ?>
+            </div>
+        </header>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    private function render_footer(): string
+    {
+        $privacy = get_privacy_policy_url();
+
+        ob_start();
+        ?>
+        <footer class="videocore-shell__footer">
+            <p><strong><?php esc_html_e('Simulación de sutura', 'videocore'); ?></strong></p>
+            <p><?php esc_html_e('Proyecto de investigación y desarrollo para el análisis del desempeño en simulación de sutura.', 'videocore'); ?></p>
+            <p class="videocore-shell__footer-links">
+                <?php if (is_string($privacy) && $privacy !== '') : ?>
+                    <a href="<?php echo esc_url($privacy); ?>"><?php esc_html_e('Aviso de privacidad', 'videocore'); ?></a>
+                <?php endif; ?>
+                <span><?php echo esc_html(sprintf(__('Versión %s', 'videocore'), VIDEOCORE_VERSION)); ?></span>
+            </p>
+        </footer>
+        <?php
+
+        return (string) ob_get_clean();
     }
 
     public function comparison_url(string $job_id): string
@@ -188,14 +365,16 @@ final class VideoCore_Practice
     {
         ob_start();
         ?>
-        <div class="videocore-practice" id="videocore-practice">
-            <p class="videocore-practice__lead" id="videocore-practice-lead"></p>
+        <div class="videocore-practice" id="videocore-practice" data-state="idle">
+            <h1 class="videocore-practice__title"><?php esc_html_e('Práctica de sutura', 'videocore'); ?></h1>
             <div class="videocore-practice__layout" id="videocore-practice-layout">
                 <div class="videocore-practice__stage">
                     <div class="videocore-practice__view" id="videocore-practice-view">
                         <video id="videocore-practice-video" class="videocore-practice__video" autoplay playsinline muted></video>
                         <div class="videocore-practice__guide" id="videocore-practice-guide" hidden>
-                            <div class="videocore-practice__guide-box" id="videocore-practice-guide-box"></div>
+                            <div class="videocore-practice__guide-box" id="videocore-practice-guide-box">
+                                <span class="videocore-practice__guide-name"><?php esc_html_e('Zona de práctica', 'videocore'); ?></span>
+                            </div>
                         </div>
                     </div>
                     <p class="videocore-practice__rec" id="videocore-practice-rec" hidden>
@@ -204,24 +383,46 @@ final class VideoCore_Practice
                     </p>
                     <p class="videocore-practice__time" id="videocore-practice-time">00:00</p>
                     <p class="videocore-practice__count" id="videocore-practice-count" hidden aria-live="assertive"></p>
+                    <p class="videocore-practice__prepare" id="videocore-practice-prepare" hidden><?php esc_html_e('Prepárate', 'videocore'); ?></p>
                 </div>
                 <div class="videocore-practice__controls">
-                    <label class="videocore-practice__field" for="videocore-practice-camera">
-                        <?php esc_html_e('Cámara', 'videocore'); ?>
-                        <select id="videocore-practice-camera"></select>
-                    </label>
-                    <p class="videocore-practice__hint" id="videocore-practice-hint"></p>
-                    <label class="videocore-practice__check" id="videocore-practice-guide-toggle" for="videocore-practice-guide-check">
-                        <input type="checkbox" id="videocore-practice-guide-check" checked />
-                        <span id="videocore-practice-guide-label"></span>
-                    </label>
-                    <p class="videocore-practice__status" id="videocore-practice-status" aria-live="polite"></p>
-                    <div class="videocore-practice__actions">
-                        <button type="button" class="videocore-practice__btn videocore-practice__btn--primary" id="videocore-practice-main"></button>
-                        <button type="button" class="videocore-practice__btn" id="videocore-practice-secondary" hidden></button>
-                        <button type="button" class="videocore-practice__btn videocore-practice__btn--primary" id="videocore-practice-use" hidden></button>
-                        <button type="button" class="videocore-practice__btn" id="videocore-practice-again" hidden></button>
-                    </div>
+                    <section class="videocore-practice__group">
+                        <h2><?php esc_html_e('Cámara', 'videocore'); ?></h2>
+                        <label class="videocore-practice__field" for="videocore-practice-camera">
+                            <?php esc_html_e('Cámara disponible', 'videocore'); ?>
+                            <select id="videocore-practice-camera"></select>
+                        </label>
+                        <p class="videocore-practice__status" id="videocore-practice-status" aria-live="polite">
+                            <span class="videocore-practice__status-mark" aria-hidden="true"></span>
+                            <span id="videocore-practice-status-text"></span>
+                        </p>
+                    </section>
+                    <section class="videocore-practice__group" id="videocore-practice-steps">
+                        <h2><?php esc_html_e('Instrucciones', 'videocore'); ?></h2>
+                        <ol class="videocore-practice__steps">
+                            <li><?php esc_html_e('Alinea el corte con la guía de posicionamiento.', 'videocore'); ?></li>
+                            <li><?php esc_html_e('Inicia la grabación y espera la señal sonora para insertar la aguja.', 'videocore'); ?></li>
+                            <li><?php esc_html_e('Al finalizar el último nudo, permanece inmóvil durante cinco segundos.', 'videocore'); ?></li>
+                            <li><?php esc_html_e('Detén la grabación.', 'videocore'); ?></li>
+                        </ol>
+                    </section>
+                    <section class="videocore-practice__group" id="videocore-practice-guide-toggle">
+                        <h2><?php esc_html_e('Guía visual', 'videocore'); ?></h2>
+                        <label class="videocore-practice__check" for="videocore-practice-guide-check">
+                            <input type="checkbox" id="videocore-practice-guide-check" checked />
+                            <span id="videocore-practice-guide-label"><?php esc_html_e('Mostrar guía de posicionamiento', 'videocore'); ?></span>
+                        </label>
+                    </section>
+                    <section class="videocore-practice__group">
+                        <h2><?php esc_html_e('Grabación', 'videocore'); ?></h2>
+                        <p class="videocore-practice__done" id="videocore-practice-done" hidden></p>
+                        <div class="videocore-practice__actions">
+                            <button type="button" class="videocore-practice__btn videocore-practice__btn--primary" id="videocore-practice-main"></button>
+                            <button type="button" class="videocore-practice__btn" id="videocore-practice-secondary" hidden></button>
+                            <button type="button" class="videocore-practice__btn videocore-practice__btn--primary" id="videocore-practice-use" hidden></button>
+                            <button type="button" class="videocore-practice__btn" id="videocore-practice-again" hidden></button>
+                        </div>
+                    </section>
                 </div>
             </div>
             <div class="videocore-practice__processing" id="videocore-practice-processing" hidden>
