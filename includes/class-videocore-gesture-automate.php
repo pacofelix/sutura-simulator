@@ -33,6 +33,7 @@ final class VideoCore_Gesture_Automate
         add_action('admin_init', [$this, 'maybe_serve_download']);
         add_action('wp_ajax_videocore_automate_batch', [$this, 'handle_batch']);
         add_action('wp_ajax_videocore_automate_result_detail', [$this, 'ajax_result_detail']);
+        add_action('wp_ajax_videocore_automate_manual_valleys', [$this, 'ajax_manual_valleys']);
     }
 
     public function register_admin_menu(): void
@@ -101,6 +102,11 @@ final class VideoCore_Gesture_Automate
                 'nowPlaying' => __('Reproduciendo:', 'videocore'),
                 'downloadSegment' => __('Descargar', 'videocore'),
                 'videoError' => __('No se pudo reproducir el segmento. Prueba Descargar o recarga la página.', 'videocore'),
+                'manualRun' => __('Calcular con el método manual', 'videocore'),
+                'manualAgain' => __('Volver a calcular el método manual', 'videocore'),
+                'manualBusy' => __('Calculando los valles manuales…', 'videocore'),
+                'manualHint' => __('Usa la energía ya guardada de este video. No sustituye el análisis ni los segmentos.', 'videocore'),
+                'cropLine' => __('Inicio de la pausa', 'videocore'),
             ],
         ]);
     }
@@ -260,13 +266,8 @@ final class VideoCore_Gesture_Automate
             wp_send_json_error(['message' => __('Resultado no encontrado.', 'videocore')], 404);
         }
 
-        $store = VideoCore_Gesture_Store::instance();
-        $payload = $store->chart_payload_from_json_file(
-            $resolved['signals_path'],
-            $resolved['label'],
-            $this->recorte_final_for_signals($resolved['signals_path']),
-        );
-        if ($payload === null) {
+        $chart = $this->chart_for_result($resolved);
+        if ($chart === null) {
             wp_send_json_error(['message' => __('No se pudo leer el JSON de señales.', 'videocore')], 422);
         }
 
@@ -293,14 +294,175 @@ final class VideoCore_Gesture_Automate
 
         wp_send_json_success([
             'label' => $resolved['label'],
-            'smooth_tag' => $payload['smooth_tag'] ?? '',
-            'chart' => [
-                'runs' => [$payload],
-                'threshold_e' => $payload['threshold_e'] ?? null,
-            ],
+            'smooth_tag' => $chart['smooth_tag'],
+            'chart' => $chart['chart'],
+            'notes' => $chart['notes'],
+            'has_manual' => $chart['has_manual'],
             'segments' => $segments,
             'trimmed_url' => $trimmed_url,
         ]);
+    }
+
+    public function ajax_manual_valleys(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => __('Sin permiso.', 'videocore')], 403);
+        }
+
+        check_ajax_referer(self::ADMIN_NONCE, 'nonce');
+
+        $key = sanitize_text_field((string) ($_POST['result_key'] ?? ''));
+        $resolved = $this->resolve_result_key($key);
+        if ($resolved === null) {
+            wp_send_json_error(['message' => __('Resultado no encontrado.', 'videocore')], 404);
+        }
+
+        $signals = $resolved['signals_path'];
+        $manual = $this->manual_signals_path($signals);
+        $force = ((string) ($_POST['force'] ?? '')) === '1';
+        $fresh = is_readable($manual) && filemtime($manual) >= filemtime($signals);
+        if ($force || !$fresh) {
+            if (!VideoCore_Config::is_gesture_ready()) {
+                wp_send_json_error([
+                    'message' => __('El cálculo manual no está disponible. Ejecuta install.sh.', 'videocore'),
+                ], 503);
+            }
+
+            $result = VideoCore_Bridge::create()->gesture_cli([
+                'manual-valleys',
+                '--signals',
+                $signals,
+                '--output',
+                $manual,
+            ], 60);
+            $data = is_array($result['data']) ? $result['data'] : [];
+            if ($result['exit_code'] !== 0 || ($data['status'] ?? '') !== 'ok' || !is_readable($manual)) {
+                $message = trim((string) ($data['message'] ?? ''));
+                wp_send_json_error([
+                    'message' => $message !== '' ? $message : __('No se pudo calcular el método manual.', 'videocore'),
+                ], 422);
+            }
+        }
+
+        $chart = $this->chart_for_result($resolved);
+        if ($chart === null || !$chart['has_manual']) {
+            wp_send_json_error(['message' => __('No se pudo leer la comparación.', 'videocore')], 422);
+        }
+
+        wp_send_json_success([
+            'smooth_tag' => $chart['smooth_tag'],
+            'chart' => $chart['chart'],
+            'notes' => $chart['notes'],
+            'has_manual' => true,
+        ]);
+    }
+
+    /**
+     * @param array{label: string, signals_path: string} $resolved
+     * @return array{
+     *   smooth_tag: string,
+     *   chart: array<string, mixed>,
+     *   notes: list<string>,
+     *   has_manual: bool
+     * }|null
+     */
+    private function chart_for_result(array $resolved): ?array
+    {
+        $signals = $resolved['signals_path'];
+        $store = VideoCore_Gesture_Store::instance();
+        $manual = $this->manual_signals_path($signals);
+        $has_manual = is_readable($manual);
+        if (!$has_manual) {
+            $payload = $store->chart_payload_from_json_file(
+                $signals,
+                $resolved['label'],
+                $this->recorte_final_for_signals($signals),
+            );
+            if ($payload === null) {
+                return null;
+            }
+
+            return [
+                'smooth_tag' => (string) ($payload['smooth_tag'] ?? ''),
+                'chart' => [
+                    'runs' => [$payload],
+                    'threshold_e' => $payload['threshold_e'] ?? null,
+                ],
+                'notes' => [],
+                'has_manual' => false,
+            ];
+        }
+
+        $automatic = $store->chart_payload_from_json_file($signals, __('Automático', 'videocore'));
+        $manual_payload = $store->chart_payload_from_json_file($manual, __('Manual', 'videocore'));
+        if ($automatic === null || $manual_payload === null) {
+            return null;
+        }
+
+        $frames = is_array($automatic['frames'] ?? null) ? $automatic['frames'] : [];
+        $last = $frames === [] ? 0 : (int) $frames[array_key_last($frames)];
+        $crop = $this->recorte_final_for_signals($signals);
+        $crop_frame = ($crop !== null && $crop < $last) ? $crop : null;
+        $notes = [
+            $this->valley_note($signals, __('Automático', 'videocore')),
+            $this->valley_note($manual, __('Manual', 'videocore')),
+        ];
+        if ($crop !== null && $crop_frame === null) {
+            $notes[] = __('Esta serie ya está guardada solo hasta el inicio de la pausa de 5 s.', 'videocore');
+        } elseif ($crop_frame !== null) {
+            $notes[] = __('La línea vertical es el inicio de la pausa de 5 s. La serie sigue después de ese punto.', 'videocore');
+        }
+
+        return [
+            'smooth_tag' => '',
+            'chart' => [
+                'runs' => [$automatic, $manual_payload],
+                'threshold_e' => null,
+                'crop_frame' => $crop_frame,
+            ],
+            'notes' => $notes,
+            'has_manual' => true,
+        ];
+    }
+
+    private function manual_signals_path(string $signals_path): string
+    {
+        if (str_ends_with($signals_path, '_signals.json')) {
+            return substr($signals_path, 0, -strlen('_signals.json')) . '_manual.json';
+        }
+
+        return $signals_path . '.manual.json';
+    }
+
+    private function valley_note(string $path, string $name): string
+    {
+        $raw = is_readable($path) ? file_get_contents($path) : false;
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+        $meta = is_array($decoded) && is_array($decoded['valleys'] ?? null) ? $decoded['valleys'] : [];
+        $frames = $meta['gesture_frames'] ?? [];
+        $count = is_array($frames) ? count($frames) : 0;
+
+        return sprintf(
+            /* translators: 1: method name, 2: smoothing, 3: prominence, 4: distance, 5: threshold, 6: valley count */
+            __('%1$s: %2$s · prominencia %3$s · distancia %4$s fotogramas · umbral %5$s · %6$d valles', 'videocore'),
+            $name,
+            (string) ($meta['smoothing_detail'] ?? ''),
+            $this->format_valley_number($meta['minProm'] ?? null),
+            $this->format_valley_number($meta['minDist'] ?? null),
+            $this->format_valley_number($meta['threshold_E'] ?? null),
+            $count,
+        );
+    }
+
+    private function format_valley_number(mixed $value): string
+    {
+        if (!is_numeric($value)) {
+            return '—';
+        }
+
+        $text = rtrim(rtrim(sprintf('%.4f', (float) $value), '0'), '.');
+
+        return $text === '' ? '0' : $text;
     }
 
     public function maybe_serve_download(): void
@@ -676,8 +838,11 @@ final class VideoCore_Gesture_Automate
             }
             $name = $file->getFilename();
             if (
-                $name === 'flow_signals.json'
-                || str_ends_with($name, '_signals.json')
+                !str_contains($name, '_manual')
+                && (
+                    $name === 'flow_signals.json'
+                    || str_ends_with($name, '_signals.json')
+                )
             ) {
                 $parent = basename($file->getPath());
                 if ($parent === 'flow_outputs' || str_contains($file->getPathname(), 'flow_outputs')) {

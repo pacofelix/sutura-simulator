@@ -34,6 +34,12 @@ def cmd_pause(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_manual_valleys(args: argparse.Namespace) -> int:
+    info = pipeline.export_manual_valley_signals(args.signals, args.output)
+    _print_json(info)
+    return 0
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     out_dir = Path(args.output_dir)
     result = pipeline.run_full_pipeline(
@@ -69,6 +75,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_pause.add_argument("--input", required=True)
     p_pause.add_argument("--seconds", type=float, default=5.0)
 
+    p_manual = sub.add_parser(
+        "manual-valleys",
+        help="Valles del método manual sobre un JSON de señales, sin reprocesar el video",
+    )
+    p_manual.add_argument("--signals", required=True)
+    p_manual.add_argument("--output", required=True)
+
     p_run = sub.add_parser("run", help="Pipeline completo")
     p_run.add_argument("--input", required=True)
     p_run.add_argument("--output-dir", required=True)
@@ -93,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_preview(args)
         if args.command == "pause":
             return cmd_pause(args)
+        if args.command == "manual-valleys":
+            return cmd_manual_valleys(args)
         if args.command == "run":
             return cmd_run(args)
     except Exception as exc:  # noqa: BLE001 — CLI must report errors as JSON

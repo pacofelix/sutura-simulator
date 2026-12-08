@@ -75,6 +75,12 @@
         });
     }
 
+    function seriesPoints(frames, values) {
+        return frames.map(function (frame, index) {
+            return { x: frame, y: values[index] };
+        });
+    }
+
     function renderChart(container, payload) {
         if (!container || typeof Chart === 'undefined') {
             return;
@@ -86,63 +92,99 @@
         wrap.appendChild(canvas);
         container.appendChild(wrap);
 
-        if (window.videoCoreGestureRuns && window.videoCoreGestureRuns.i18n) {
-            cfg.chartI18n = window.videoCoreGestureRuns.i18n;
-        }
-
         var runs = payload.runs || [];
-        var datasets = [];
-        var COLORS = [
-            { e: 'rgba(180,180,180,0.55)', smooth: '#2271b1', valley: '#d63638' },
-        ];
-        var pal = COLORS[0];
         var run = runs[0];
         if (!run) {
             return;
         }
 
+        var comparing = runs.length > 1;
+        container.classList.toggle('is-compare', comparing);
+        var palettes = [
+            { smooth: '#2271b1', valley: '#d63638', threshold: '#2271b1', dash: [6, 4] },
+            { smooth: '#27805b', valley: '#b45309', threshold: '#27805b', dash: [2, 3] },
+        ];
+        var datasets = [];
+        var yMax = 0;
+
+        function watch(points) {
+            points.forEach(function (point) {
+                if (point && typeof point.y === 'number' && point.y > yMax) {
+                    yMax = point.y;
+                }
+            });
+        }
+
         if (run.e && run.e.length) {
+            var original = seriesPoints(run.frames, run.e);
+            watch(original);
             datasets.push({
-                label: (run.label || 'Run') + ' — E original',
-                data: run.frames.map(function (f, i) {
-                    return { x: f, y: run.e[i] };
-                }),
-                borderColor: pal.e,
+                label: comparing ? 'E original' : ((run.label || 'Run') + ' — E original'),
+                data: original,
+                borderColor: 'rgba(180,180,180,0.9)',
                 borderWidth: 1,
                 pointRadius: 0,
                 tension: 0.1,
             });
         }
-        var smoothY = run.e_smooth && run.e_smooth.length ? run.e_smooth : run.e;
-        datasets.push({
-            label: (run.label || 'Run') + ' — E suavizada',
-            data: run.frames.map(function (f, i) {
-                return { x: f, y: smoothY[i] };
-            }),
-            borderColor: pal.smooth,
-            borderWidth: 2.5,
-            pointRadius: 0,
-            tension: 0.15,
-        });
-        if (run.valleys && run.valleys.length) {
+
+        runs.forEach(function (item, index) {
+            var pal = palettes[index] || palettes[0];
+            var name = comparing ? (item.label || 'Serie') : (item.label || 'Run');
+            var smoothY = item.e_smooth && item.e_smooth.length ? item.e_smooth : item.e;
+            var smooth = seriesPoints(item.frames, smoothY);
+            watch(smooth);
             datasets.push({
-                label: (run.label || 'Run') + ' — valles válidos',
-                data: run.valleys,
-                type: 'scatter',
-                borderColor: pal.valley,
-                backgroundColor: pal.valley,
-                pointRadius: 7,
+                label: name + ' — E suavizada',
+                data: smooth,
+                borderColor: pal.smooth,
+                borderWidth: 2.5,
+                pointRadius: 0,
+                tension: 0.15,
             });
-        }
-        if (payload.threshold_e != null && run.frames.length) {
+            if (item.valleys && item.valleys.length) {
+                watch(item.valleys);
+                datasets.push({
+                    label: name + ' — valles',
+                    data: item.valleys,
+                    type: 'scatter',
+                    borderColor: pal.valley,
+                    backgroundColor: pal.valley,
+                    pointRadius: 6,
+                });
+            }
+            var threshold = item.threshold_e != null ? item.threshold_e : (comparing ? null : payload.threshold_e);
+            if (threshold != null && item.frames && item.frames.length) {
+                if (threshold > yMax) {
+                    yMax = threshold;
+                }
+                var thresholdLine = {
+                    label: comparing ? (name + ' — umbral') : ('Umbral E (' + threshold + ')'),
+                    data: [
+                        { x: item.frames[0], y: threshold },
+                        { x: item.frames[item.frames.length - 1], y: threshold },
+                    ],
+                    borderDash: pal.dash,
+                    borderWidth: 1,
+                    pointRadius: 0,
+                };
+                if (comparing) {
+                    thresholdLine.borderColor = pal.threshold;
+                }
+                datasets.push(thresholdLine);
+            }
+        });
+
+        if (payload.crop_frame != null && run.frames && run.frames.length) {
             datasets.push({
-                label: 'Umbral E (' + payload.threshold_e + ')',
+                label: cfg.i18n.cropLine || 'Inicio de la pausa',
                 data: [
-                    { x: run.frames[0], y: payload.threshold_e },
-                    { x: run.frames[run.frames.length - 1], y: payload.threshold_e },
+                    { x: payload.crop_frame, y: 0 },
+                    { x: payload.crop_frame, y: yMax || 1 },
                 ],
-                borderDash: [6, 4],
-                borderWidth: 1,
+                borderColor: '#d99b25',
+                borderDash: [2, 2],
+                borderWidth: 1.5,
                 pointRadius: 0,
             });
         }
@@ -172,6 +214,25 @@
                 },
             },
         });
+    }
+
+    function paintNotes(list, notes, smoothTag) {
+        list.innerHTML = '';
+        if (notes && notes.length) {
+            notes.forEach(function (text) {
+                var item = document.createElement('li');
+                item.textContent = text;
+                list.appendChild(item);
+            });
+            return;
+        }
+        if (smoothTag) {
+            var single = document.createElement('li');
+            var code = document.createElement('code');
+            code.textContent = smoothTag;
+            single.appendChild(code);
+            list.appendChild(single);
+        }
     }
 
     function normalizeMediaUrl(url) {
@@ -281,17 +342,77 @@
                     h.textContent = d.label || '';
                     detail.appendChild(h);
 
-                    if (d.smooth_tag) {
-                        var tag = document.createElement('p');
-                        tag.className = 'description';
-                        tag.innerHTML = '<code>' + d.smooth_tag + '</code>';
-                        detail.appendChild(tag);
-                    }
+                    var manualRow = document.createElement('p');
+                    manualRow.className = 'videocore-automate-manual';
+                    var manualBtn = document.createElement('button');
+                    manualBtn.type = 'button';
+                    manualBtn.className = 'button';
+                    manualBtn.textContent = d.has_manual
+                        ? (cfg.i18n.manualAgain || 'Volver a calcular el método manual')
+                        : (cfg.i18n.manualRun || 'Calcular con el método manual');
+                    var manualHint = document.createElement('span');
+                    manualHint.className = 'description';
+                    manualHint.textContent = cfg.i18n.manualHint || '';
+                    manualRow.appendChild(manualBtn);
+                    manualRow.appendChild(document.createTextNode(' '));
+                    manualRow.appendChild(manualHint);
+                    detail.appendChild(manualRow);
+
+                    var manualStatus = document.createElement('p');
+                    manualStatus.className = 'videocore-gesture-chart-status';
+                    manualStatus.hidden = true;
+                    detail.appendChild(manualStatus);
+
+                    var notes = document.createElement('ul');
+                    notes.className = 'videocore-automate-notes';
+                    paintNotes(notes, d.notes, d.smooth_tag);
+                    detail.appendChild(notes);
 
                     var chartBox = document.createElement('div');
                     chartBox.className = 'videocore-gesture-chart-panel';
                     detail.appendChild(chartBox);
                     renderChart(chartBox, d.chart || {});
+
+                    manualBtn.addEventListener('click', function () {
+                        manualBtn.disabled = true;
+                        manualStatus.hidden = false;
+                        manualStatus.classList.remove('videocore-gesture-chart-status--error');
+                        manualStatus.textContent = cfg.i18n.manualBusy || 'Calculando…';
+
+                        var request = new FormData();
+                        request.append('action', 'videocore_automate_manual_valleys');
+                        request.append('nonce', cfg.adminNonce || '');
+                        request.append('result_key', btn.getAttribute('data-result-key'));
+                        if (d.has_manual) {
+                            request.append('force', '1');
+                        }
+
+                        fetch(cfg.ajaxUrl, { method: 'POST', body: request, credentials: 'same-origin' })
+                            .then(function (response) {
+                                return response.json();
+                            })
+                            .then(function (payload) {
+                                if (!payload.success) {
+                                    throw new Error((payload.data && payload.data.message) || 'Error');
+                                }
+                                d.has_manual = true;
+                                d.chart = payload.data.chart || {};
+                                d.notes = payload.data.notes || [];
+                                d.smooth_tag = payload.data.smooth_tag || '';
+                                paintNotes(notes, d.notes, d.smooth_tag);
+                                renderChart(chartBox, d.chart);
+                                manualBtn.textContent = cfg.i18n.manualAgain || 'Volver a calcular el método manual';
+                                manualStatus.hidden = true;
+                            })
+                            .catch(function (error) {
+                                manualStatus.hidden = false;
+                                manualStatus.classList.add('videocore-gesture-chart-status--error');
+                                manualStatus.textContent = error.message;
+                            })
+                            .finally(function () {
+                                manualBtn.disabled = false;
+                            });
+                    });
 
                     var segments = d.segments || [];
                     var segTitle = document.createElement('h4');

@@ -520,6 +520,69 @@ def matlab_like_valley_detection(out_dir, base_name, frames, E,
     return payload, E_s
 
 
+# Constantes con las que el pipeline manual parte la curva. No son los
+# argumentos por defecto de matlab_like_valley_detection.
+MANUAL_VALLEY_SG_POLY = 4
+MANUAL_VALLEY_SG_WINDOW = 7
+MANUAL_VALLEY_MIN_PROM = 0.05
+MANUAL_VALLEY_MIN_DIST = 20
+MANUAL_VALLEY_THRESHOLD = 0.05
+
+
+def export_manual_valley_signals(signals_path: str, output_path: str) -> dict:
+    """Valles del método manual sobre la energía ya guardada.
+
+    No vuelve a leer el video ni sustituye el JSON automático.
+    """
+    src = Path(signals_path)
+    raw = json.loads(src.read_text(encoding="utf-8"))
+    rows = raw.get("signals") or []
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError("El JSON no tiene la serie de energía.")
+
+    frames = np.asarray([int(row.get("frame", i)) for i, row in enumerate(rows)], dtype=int)
+    energy = np.asarray([float(row.get("E") or 0.0) for row in rows], dtype=float)
+    if len(energy) < MANUAL_VALLEY_SG_WINDOW:
+        raise RuntimeError("La serie es demasiado corta para el suavizado manual.")
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    payload, smooth = matlab_like_valley_detection(
+        out_dir=out.parent,
+        base_name=out.stem,
+        frames=frames,
+        E=energy,
+        sg_poly=MANUAL_VALLEY_SG_POLY,
+        sg_window=MANUAL_VALLEY_SG_WINDOW,
+        minProm=MANUAL_VALLEY_MIN_PROM,
+        minDist=MANUAL_VALLEY_MIN_DIST,
+        threshold_E=MANUAL_VALLEY_THRESHOLD,
+    )
+    export_payload = build_flow_signals_export(
+        e_full=energy.tolist(),
+        dphi_full=[float(row.get("dphi") or 0.0) for row in rows],
+        kappa_full=[float(row.get("kappa") or 0.0) for row in rows],
+        a_full=[float(row.get("A") or 0.0) for row in rows],
+        valley_payload=payload,
+        e_smooth=smooth,
+    )
+    export_payload["method"] = "manual"
+    export_payload["source_signals"] = src.name
+    out.write_text(json.dumps(export_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        out.chmod(0o644)
+    except OSError:
+        pass
+
+    return {
+        "status": "ok",
+        "output": str(out),
+        "frames": int(len(energy)),
+        "valleys": len(payload.get("gesture_frames") or []),
+        "smoothing": payload.get("smoothing_detail"),
+    }
+
+
 def build_flow_signals_export(
     *,
     e_full: list,
