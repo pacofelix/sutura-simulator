@@ -380,7 +380,448 @@
 }
 
 .videocore-practice--results {
-    max-width: 96vw;
+    max-width: min(1180px, 96vw);
+}
+
+.videocore-results__title {
+    margin: 0 0 0.35rem;
+    color: #0b2a3d;
+    font-size: 2rem;
+    line-height: 1.15;
+}
+
+.videocore-results__subtitle,
+.videocore-results__hint,
+.videocore-results__narrative,
+.videocore-results__compact {
+    color: var(--vc-text);
+    line-height: 1.45;
+}
+
+.videocore-results__subtitle,
+.videocore-results__hint {
+    margin: 0 0 1.25rem;
+}
+
+.videocore-results__narrative {
+    margin: 0 0 1.25rem;
+    max-width: 46rem;
+}
+
+.videocore-results__metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0 0 1.25rem;
+}
+
+.videocore-metric {
+    margin: 0;
+    padding: 1rem 1.05rem;
+    border: 1px solid var(--vc-line);
+    border-radius: 12px;
+    background: #fff;
+}
+
+.videocore-metric h2 {
+    margin: 0 0 0.8rem;
+    color: #0b2a3d;
+    font-size: 1rem;
+}
+
+.videocore-stage__student h2,
+.videocore-stage__expert h2 {
+    margin: 0.85rem 0 0.45rem;
+    color: #0b2a3d;
+    font-size: 1rem;
+}
+
+.videocore-metric__labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.3rem;
+    font-size: 0.92rem;
+}
+
+.videocore-metric__track {
+    height: 0.7rem;
+    margin: 0 0 0.75rem;
+    border-radius: 999px;
+    background: var(--vc-line);
+    overflow: hidden;
+}
+
+.videocore-metric__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.videocore-metric__fill--student {
+    background: #245da0;
+}
+
+.videocore-metric__fill--expert {
+    background: #27805b;
+}
+
+.videocore-metric__delta,
+.videocore-metric__missing {
+    margin: 0;
+    color: var(--vc-muted);
+    font-size: 0.92rem;
+}
+
+.videocore-results__go-wrap {
+    margin: 0 0 0.45rem;
+}
+
+.videocore-practice a.videocore-results__go,
+.videocore-practice a.videocore-results__go:hover,
+.videocore-practice a.videocore-results__go:focus {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    padding: 0.7rem 1rem;
+    border-radius: 9px;
+    background: #245da0;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.videocore-results__go svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: 0 0 auto;
+}
+
+.videocore-practice a.videocore-results__back,
+.videocore-practice a.videocore-results__back:hover,
+.videocore-practice a.videocore-results__back:focus {
+    color: #245da0;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.videocore-results__back-wrap {
+    margin: 0 0 0.8rem;
+}
+
+.videocore-results__compact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0 0 0.75rem;
+}
+
+.videocore-results__who {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+    border: 1px solid var(--vc-line);
+    border-radius: 999px;
+    background: #fff;
+    font-weight: 650;
+}
+
+.videocore-results__who-name {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0 0.65rem;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 0.85rem;
+}
+
+.videocore-results__who--student .videocore-results__who-name {
+    background: #245da0;
+}
+
+.videocore-results__who--expert .videocore-results__who-name {
+    background: #27805b;
+}
+
+.videocore-results__guide {
+    max-width: 46rem;
+    margin: 0 0 1rem;
+    color: var(--vc-text);
+    line-height: 1.45;
+}
+
+.videocore-film__toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.45rem;
+}
+
+.videocore-film__scroll {
+    overflow-x: auto;
+    border-radius: 10px;
+    background:
+        repeating-linear-gradient(90deg, #0b2a3d 0 8px, transparent 8px 16px) top / 100% 12px no-repeat,
+        repeating-linear-gradient(90deg, #0b2a3d 0 8px, transparent 8px 16px) bottom / 100% 12px no-repeat,
+        #243746;
+    padding: 16px 0;
+}
+
+.videocore-film__scroll:focus-visible {
+    outline: 3px solid #245da0;
+    outline-offset: 3px;
+}
+
+.videocore-film__track {
+    display: flex;
+    width: 100%;
+    min-height: 4.5rem;
+}
+
+.videocore-film__scroll.is-wide .videocore-film__track,
+.videocore-film__scroll.is-wide .videocore-film__scale {
+    width: max(100%, calc(var(--vc-seconds) * 72px));
+}
+
+.videocore-film__seg,
+.videocore-film__gap {
+    position: relative;
+    flex: 0 0 auto;
+    min-width: 0;
+    border-right: 2px solid #0b2a3d;
+}
+
+.videocore-practice button.videocore-film__seg {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0.35rem 0.4rem;
+    border: 0;
+    border-right: 2px solid #0b2a3d;
+    border-radius: 0;
+    background: #e8edf2;
+    color: #243746;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.videocore-practice button.videocore-film__seg svg {
+    width: 0.9rem;
+    height: 0.9rem;
+}
+
+.videocore-practice button.videocore-film__seg.is-active,
+.videocore-practice button.videocore-film__seg.is-active:hover,
+.videocore-practice button.videocore-film__seg.is-active:focus {
+    background: #245da0;
+    color: #fff;
+    box-shadow: inset 0 0 0 3px #fff;
+}
+
+.videocore-film__gap {
+    background: repeating-linear-gradient(135deg, #d5dde4 0 4px, #edf1f4 4px 8px);
+}
+
+.videocore-film__scale {
+    position: relative;
+    height: 1.4rem;
+    margin-top: 0.35rem;
+    color: var(--vc-muted);
+    font-size: 0.75rem;
+}
+
+.videocore-film__scale span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+
+.videocore-film__scale span:first-child {
+    transform: none;
+}
+
+.videocore-film__scale span:last-child {
+    transform: translateX(-100%);
+}
+
+.videocore-stage {
+    display: block;
+    margin-top: 1.25rem;
+}
+
+.videocore-stage.is-compare {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 3.5rem;
+    align-items: start;
+    container-type: inline-size;
+}
+
+.videocore-practice button.videocore-sync {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    top: calc((100cqw - 3.5rem) * 9 / 64);
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid #d5dee6;
+    border-radius: 999px;
+    background: #fff;
+    color: #52616b;
+    box-shadow: 0 8px 20px rgba(11, 42, 61, 0.16);
+    cursor: pointer;
+}
+
+.videocore-practice button.videocore-sync:hover,
+.videocore-practice button.videocore-sync:focus {
+    background: #fff;
+    color: #245da0;
+}
+
+.videocore-practice button.videocore-sync[aria-pressed="true"],
+.videocore-practice button.videocore-sync[aria-pressed="true"]:hover,
+.videocore-practice button.videocore-sync[aria-pressed="true"]:focus {
+    border-color: #245da0;
+    background: #245da0;
+    color: #fff;
+}
+
+.videocore-practice button.videocore-sync:focus-visible {
+    outline: 3px solid #245da0;
+    outline-offset: 2px;
+}
+
+.videocore-sync__icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    display: none;
+}
+
+.videocore-sync__icon--off {
+    display: block;
+}
+
+.videocore-practice button.videocore-sync[aria-pressed="true"] .videocore-sync__icon--off {
+    display: none;
+}
+
+.videocore-practice button.videocore-sync[aria-pressed="true"] .videocore-sync__icon--on {
+    display: block;
+}
+
+.videocore-stage__video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    background: #0b2a3d;
+}
+
+.videocore-stage__meta,
+.videocore-stage__note {
+    margin: 0.65rem 0;
+    line-height: 1.4;
+}
+
+.videocore-stage__nav,
+.videocore-stage__pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.videocore-stage__pick {
+    margin-bottom: 0.7rem;
+    font-weight: 650;
+}
+
+.videocore-stage__pick select {
+    flex: 1 1 16rem;
+    width: min(100%, 28rem);
+    max-width: 100%;
+    min-height: 2.75rem;
+    font-weight: 500;
+}
+
+.videocore-practice button.videocore-results__btn {
+    min-height: 2.75rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--vc-line);
+    border-radius: 9px;
+    background: #fff;
+    color: #245da0;
+    font: inherit;
+    font-weight: 700;
+}
+
+.videocore-practice button.videocore-results__btn:hover,
+.videocore-practice button.videocore-results__btn:focus {
+    background: #f7f9fb;
+    color: #245da0;
+}
+
+.videocore-practice button.videocore-results__btn--primary,
+.videocore-practice button.videocore-results__btn--primary:hover,
+.videocore-practice button.videocore-results__btn--primary:focus {
+    border-color: #245da0;
+    background: #245da0;
+    color: #fff;
+}
+
+.videocore-practice button.videocore-results__btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.videocore-energy {
+    margin-top: 1.4rem;
+    padding: 0.85rem 1rem 1rem;
+    border: 1px solid var(--vc-line);
+    border-radius: 12px;
+    background: #fff;
+}
+
+.videocore-energy__layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0 0 0.75rem;
+}
+
+.videocore-practice .videocore-energy__layout button[aria-pressed="true"],
+.videocore-practice .videocore-energy__layout button[aria-pressed="true"]:hover,
+.videocore-practice .videocore-energy__layout button[aria-pressed="true"]:focus {
+    border-color: #245da0;
+    background: #245da0;
+    color: #fff;
+}
+
+.videocore-energy.is-offset .videocore-results__chart {
+    height: 30rem;
+}
+    cursor: pointer;
+    color: #0b2a3d;
+    font-weight: 750;
+}
+
+.videocore-energy p {
+    max-width: 46rem;
+    line-height: 1.45;
 }
 
 .videocore-results__compare {
@@ -424,29 +865,6 @@
 
 .videocore-results__card--expert {
     box-shadow: inset 4px 0 0 #166534;
-}
-
-.videocore-results__who {
-    margin: 0;
-    color: var(--vc-muted);
-    font-size: 0.78rem;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.videocore-results__time {
-    margin: 0;
-    color: var(--vc-navy);
-    font-size: 2rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 1.15;
-}
-
-.videocore-results__moves {
-    margin: 0.15rem 0 0;
-    font-size: 1.05rem;
 }
 
 .videocore-results__gallery {
@@ -659,5 +1077,20 @@ body.videocore-shell-page .entry-header {
 
     .videocore-shell__tools {
         margin-left: auto;
+    }
+
+    .videocore-results__metrics,
+    .videocore-stage.is-compare {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .videocore-practice button.videocore-sync {
+        position: static;
+        transform: none;
+        left: auto;
+        top: auto;
+        margin: 0.15rem auto;
+        grid-column: 1 / -1;
     }
 }

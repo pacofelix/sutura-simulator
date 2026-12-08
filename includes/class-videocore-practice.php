@@ -15,6 +15,26 @@ final class VideoCore_Practice
 
     private const EXPERT_JOB_PREFIX = '20a7974e';
 
+    /**
+     * Nombres del gesto experto, por número de segmento.
+     * El 6 no tiene nombre en la referencia.
+     *
+     * @var array<int, string>
+     */
+    private const EXPERT_SEGMENT_NAMES = [
+        1 => 'Inserción borde distal',
+        2 => 'Extracción aguja/sutura bp',
+        3 => 'Inserción proximal',
+        4 => 'Extracción aguja/sutura bd',
+        5 => 'Extracción sutura bd',
+        6 => 'Lazada doble',
+        7 => 'Tracción primer nudo',
+        8 => 'Lazada simple proximal',
+        9 => 'Tracción segundo nudo',
+        10 => 'Lazada simple distal',
+        11 => 'Tracción tercer nudo',
+    ];
+
     private const STUDENT_COLOR = '#2563eb';
 
     private const STUDENT_VALLEY_COLOR = '#60a5fa';
@@ -105,7 +125,7 @@ final class VideoCore_Practice
         if (has_shortcode($post->post_content, 'videocore_practice_results')) {
             wp_enqueue_style('videocore-practice');
             $view = $this->results_view();
-            if ($view['chart'] !== null) {
+            if (!empty($view['detail']) && $view['student'] !== null) {
                 wp_enqueue_script('videocore-practice-results');
             }
         }
@@ -456,53 +476,284 @@ final class VideoCore_Practice
         }
 
         $view = $this->results_view();
+        if (!empty($view['detail']) && is_array($view['student'])) {
+            return $this->render_detail($view);
+        }
 
+        return $this->render_general($view);
+    }
+
+    /**
+     * @param array<string, mixed> $view
+     */
+    private function render_general(array $view): string
+    {
         ob_start();
         ?>
         <div class="videocore-practice videocore-practice--results">
-            <!-- se oculta el título del gráfico de gestos -->
-            <h1 class="videocore-practice__title"><?php esc_html_e('-', 'videocore'); ?></h1>
-            <?php if ($view['message'] !== '') : ?>
-                <p class="videocore-practice__lead"><?php echo esc_html($view['message']); ?></p>
+            <?php if (($view['message'] ?? '') !== '') : ?>
+                <p class="videocore-practice__lead"><?php echo esc_html((string) $view['message']); ?></p>
             <?php endif; ?>
-            <?php if ($view['student'] !== null || $view['expert'] !== null) : ?>
-                <div class="videocore-results__compare">
-                    <div class="videocore-results__chart">
-                        <canvas id="videocore-results-chart" aria-label="<?php esc_attr_e('Gráfico de gestos del estudiante y del experto', 'videocore'); ?>"></canvas>
-                    </div>
-                    <aside class="videocore-results__aside">
-                        <?php foreach (['student', 'expert'] as $who) :
-                            $person = $view[$who];
-                            if (!is_array($person)) {
-                                continue;
-                            }
-                            ?>
-                            <article class="videocore-results__card videocore-results__card--<?php echo esc_attr($who); ?>">
-                                <h2 class="videocore-results__who"><?php echo esc_html($person['label']); ?></h2>
-                                <p class="videocore-results__time"><?php echo esc_html($person['clock']); ?></p>
-                                <p class="videocore-results__moves"><?php echo esc_html($person['moves_label']); ?></p>
-                            </article>
-                        <?php endforeach; ?>
-                    </aside>
+            <?php if (is_array($view['student'])) : ?>
+                <h1 class="videocore-results__title"><?php esc_html_e('Resultados de tu práctica', 'videocore'); ?></h1>
+                <p class="videocore-results__subtitle"><?php esc_html_e('Sutura simple · Análisis del desempeño', 'videocore'); ?></p>
+                <div class="videocore-results__metrics">
+                    <?php echo $this->render_metric_card(
+                        __('Tiempo de ejecución', 'videocore'),
+                        __('s', 'videocore'),
+                        $view['student'],
+                        is_array($view['expert']) ? $view['expert'] : null,
+                        'seconds',
+                        'clock',
+                    ); ?>
+                    <?php echo $this->render_metric_card(
+                        __('Movimientos detectados', 'videocore'),
+                        __('movimientos', 'videocore'),
+                        $view['student'],
+                        is_array($view['expert']) ? $view['expert'] : null,
+                        'moves',
+                        'moves_label',
+                    ); ?>
                 </div>
-                <?php if ($view['chart'] !== null) : ?>
-                    <script type="application/json" id="videocore-results-data"><?php echo wp_json_encode($view['chart']); ?></script>
+                <?php if (($view['narrative'] ?? '') !== '') : ?>
+                    <p class="videocore-results__narrative"><?php echo esc_html((string) $view['narrative']); ?></p>
                 <?php endif; ?>
-            <?php endif; ?>
-            <?php if ($view['segments'] !== []) : ?>
-                <div class="videocore-results__gallery">
-                    <?php foreach ($view['segments'] as $segment) : ?>
-                        <figure class="videocore-results__tile">
-                            <video controls playsinline preload="none" src="<?php echo esc_url($segment['url']); ?>"></video>
-                            <figcaption><?php echo esc_html($segment['label']); ?></figcaption>
-                        </figure>
-                    <?php endforeach; ?>
-                </div>
+                <p class="videocore-results__go-wrap">
+                    <a class="videocore-results__go" href="<?php echo esc_url((string) $view['detail_url']); ?>">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M4 6h2v12H4V6zm14 0h2v12h-2V6zM8 7h8v10H8V7z"/></svg>
+                        <span><?php esc_html_e('Ver análisis detallado de la práctica', 'videocore'); ?></span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 6l6 6-6 6V6z"/></svg>
+                    </a>
+                </p>
+                <p class="videocore-results__hint"><?php esc_html_e('Explora tus movimientos y revisa los segmentos de video.', 'videocore'); ?></p>
             <?php endif; ?>
         </div>
         <?php
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * @param array<string, mixed> $student
+     * @param array<string, mixed>|null $expert
+     */
+    private function render_metric_card(string $title, string $unit, array $student, ?array $expert, string $numberKey, string $labelKey): string
+    {
+        $studentValue = (int) ($student[$numberKey] ?? 0);
+        $expertValue = $expert !== null ? (int) ($expert[$numberKey] ?? 0) : null;
+        $max = max($studentValue, $expertValue ?? 0, 1);
+        $delta = $expertValue === null ? null : $studentValue - $expertValue;
+
+        ob_start();
+        ?>
+        <article class="videocore-metric">
+            <h2><?php echo esc_html($title); ?></h2>
+            <?php echo $this->render_metric_row(__('Estudiante', 'videocore'), (string) $student[$labelKey], $studentValue / $max, 'student'); ?>
+            <?php if ($expertValue === null) : ?>
+                <p class="videocore-metric__missing"><?php esc_html_e('Sin referencia experta.', 'videocore'); ?></p>
+            <?php else : ?>
+                <?php echo $this->render_metric_row(__('Referencia experta', 'videocore'), (string) $expert[$labelKey], $expertValue / $max, 'expert'); ?>
+                <p class="videocore-metric__delta">
+                    <?php echo esc_html($this->delta_label($delta, $unit === 's' ? 's' : 'movimiento', $unit === 's' ? 's' : 'movimientos')); ?>
+                </p>
+            <?php endif; ?>
+        </article>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    private function render_metric_row(string $name, string $value, float $ratio, string $who): string
+    {
+        $width = max(0, min(100, round($ratio * 100, 2)));
+
+        return '<div class="videocore-metric__row">'
+            . '<div class="videocore-metric__labels"><span>' . esc_html($name) . '</span><strong>' . esc_html($value) . '</strong></div>'
+            . '<div class="videocore-metric__track" role="img" aria-label="' . esc_attr($name . ' ' . $value) . '">'
+            . '<span class="videocore-metric__fill videocore-metric__fill--' . esc_attr($who) . '" style="width:' . esc_attr((string) $width) . '%"></span>'
+            . '</div></div>';
+    }
+
+    private function delta_label(int $delta, string $one, string $many): string
+    {
+        $unit = abs($delta) === 1 ? $one : $many;
+        if ($delta === 0) {
+            return sprintf(__('0 %s · igual que la referencia', 'videocore'), $many);
+        }
+        $sign = $delta > 0 ? '+' : '−';
+        $relation = $delta > 0
+            ? __('más que la referencia', 'videocore')
+            : __('menos que la referencia', 'videocore');
+
+        return sprintf('%s%d %s · %s', $sign, abs($delta), $unit, $relation);
+    }
+
+    /**
+     * @param array<string, mixed> $view
+     */
+    private function render_detail(array $view): string
+    {
+        $student = $view['student'];
+        $expert = is_array($view['expert']) ? $view['expert'] : null;
+        $timeline = is_array($view['timeline']) ? $view['timeline'] : [];
+        $expertTimeline = is_array($view['expert_timeline']) ? $view['expert_timeline'] : null;
+        $duration = (float) ($timeline['duration'] ?? 0);
+
+        ob_start();
+        ?>
+        <div class="videocore-practice videocore-practice--results videocore-results--detail" id="videocore-detail" data-duration="<?php echo esc_attr((string) $duration); ?>" data-full-url="<?php echo esc_url((string) ($timeline['full_url'] ?? '')); ?>">
+            <p class="videocore-results__back-wrap">
+                <a class="videocore-results__back" href="<?php echo esc_url((string) $view['general_url']); ?>"><?php esc_html_e('Volver a resultados generales', 'videocore'); ?></a>
+            </p>
+            <h1 class="videocore-results__title"><?php esc_html_e('Análisis detallado de la práctica', 'videocore'); ?></h1>
+            <div class="videocore-results__summary">
+                <div class="videocore-results__compact">
+                    <p class="videocore-results__who videocore-results__who--student">
+                        <span class="videocore-results__who-name"><?php esc_html_e('Estudiante', 'videocore'); ?></span>
+                        <span><?php echo esc_html((string) $student['clock']); ?></span>
+                        <span><?php echo esc_html((string) $student['moves_label']); ?></span>
+                    </p>
+                    <?php if ($expert !== null) : ?>
+                        <p class="videocore-results__who videocore-results__who--expert">
+                            <span class="videocore-results__who-name"><?php esc_html_e('Referencia', 'videocore'); ?></span>
+                            <span><?php echo esc_html((string) $expert['clock']); ?></span>
+                            <span><?php echo esc_html((string) $expert['moves_label']); ?></span>
+                        </p>
+                    <?php endif; ?>
+                </div>
+                <p class="videocore-results__guide"><?php esc_html_e('Puedes comparar tu ejecución con la referencia experta mirando los dos videos al mismo tiempo. Elige un segmento en la tira o reproduce toda la secuencia. El ícono de cadena entre los videos enlaza o separa la reproducción. El video de la derecha se consulta aparte: un mismo número no corresponde al mismo movimiento.', 'videocore'); ?></p>
+            </div>
+            <?php echo $this->render_filmstrip($timeline); ?>
+            <div class="videocore-stage<?php echo $expertTimeline !== null ? ' is-compare' : ''; ?>" id="videocore-stage">
+                <section class="videocore-stage__student" aria-label="<?php esc_attr_e('Reproductor del estudiante', 'videocore'); ?>">
+                    <video id="videocore-student-player" class="videocore-stage__video" controls playsinline preload="none"></video>
+                    <h2><?php esc_html_e('Tu práctica', 'videocore'); ?></h2>
+                    <p class="videocore-stage__meta" id="videocore-segment-meta" aria-live="polite"><?php esc_html_e('Selecciona un segmento de la tira o reproduce toda la secuencia.', 'videocore'); ?></p>
+                    <div class="videocore-stage__nav">
+                        <button type="button" class="videocore-results__btn" id="videocore-segment-prev" disabled><?php esc_html_e('Anterior', 'videocore'); ?></button>
+                        <button type="button" class="videocore-results__btn" id="videocore-segment-next" disabled><?php esc_html_e('Siguiente', 'videocore'); ?></button>
+                        <?php if (($timeline['full_url'] ?? '') !== '') : ?>
+                            <button type="button" class="videocore-results__btn videocore-results__btn--primary" id="videocore-play-all"><?php esc_html_e('Ver toda la secuencia', 'videocore'); ?></button>
+                        <?php endif; ?>
+                    </div>
+                </section>
+                <?php if ($expertTimeline !== null) : ?>
+                    <button type="button" class="videocore-sync" id="videocore-sync" aria-pressed="false" aria-label="<?php esc_attr_e('Sincronizar los dos videos', 'videocore'); ?>">
+                        <svg class="videocore-sync__icon videocore-sync__icon--off" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M8.7 15.3 7.2 16.8a4 4 0 0 1-5.7-5.7l1.5-1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M15.3 8.7 16.8 7.2a4 4 0 0 1 5.7 5.7l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M8 17.5 6.5 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M16 6.5 17.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        <svg class="videocore-sync__icon videocore-sync__icon--on" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l1.92-1.92a5 5 0 0 0-7.07-7.07l-1.1 1.09" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-1.92 1.92a5 5 0 0 0 7.07 7.07l1.1-1.09" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <section class="videocore-stage__expert" id="videocore-expert" aria-label="<?php esc_attr_e('Referencia experta', 'videocore'); ?>">
+                        <video id="videocore-expert-player" class="videocore-stage__video" controls playsinline preload="none"></video>
+                        <h2><?php esc_html_e('Referencia experta', 'videocore'); ?></h2>
+                        <p class="videocore-stage__note"><?php esc_html_e('Los segmentos del experto se consultan aparte. Un número igual no indica que sea el mismo movimiento.', 'videocore'); ?></p>
+                        <label class="videocore-stage__pick" for="videocore-expert-pick"><?php esc_html_e('Video de la referencia', 'videocore'); ?>
+                            <select id="videocore-expert-pick">
+                                <?php if (($expertTimeline['full_url'] ?? '') !== '') : ?>
+                                    <option value="<?php echo esc_url((string) $expertTimeline['full_url']); ?>"><?php esc_html_e('Secuencia completa', 'videocore'); ?></option>
+                                <?php endif; ?>
+                                <?php foreach ($expertTimeline['segments'] as $segment) : ?>
+                                    <option value="<?php echo esc_url((string) $segment['url']); ?>"><?php echo esc_html($this->expert_segment_label($segment)); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                    </section>
+                <?php endif; ?>
+            </div>
+            <details class="videocore-energy is-offset" id="videocore-energy">
+                <summary><?php esc_html_e('Análisis detallado del movimiento', 'videocore'); ?></summary>
+                <p><?php esc_html_e('La curva muestra la energía del movimiento estimada con flujo óptico y suavizada. Los puntos marcan las detecciones de gesto. Un pico no indica un error.', 'videocore'); ?></p>
+                <?php if ($view['chart'] !== null) : ?>
+                    <div class="videocore-energy__layout" role="group" aria-label="<?php esc_attr_e('Disposición de las curvas', 'videocore'); ?>">
+                        <button type="button" class="videocore-results__btn" id="videocore-chart-overlay" aria-pressed="false"><?php esc_html_e('Sobrepuestos', 'videocore'); ?></button>
+                        <button type="button" class="videocore-results__btn" id="videocore-chart-offset" aria-pressed="true"><?php esc_html_e('Separados', 'videocore'); ?></button>
+                    </div>
+                    <div class="videocore-results__chart">
+                        <canvas id="videocore-results-chart" aria-label="<?php esc_attr_e('Gráfico de energía del movimiento del estudiante y del experto', 'videocore'); ?>"></canvas>
+                    </div>
+                    <script type="application/json" id="videocore-results-data"><?php echo wp_json_encode($view['chart']); ?></script>
+                <?php else : ?>
+                    <p><?php esc_html_e('Esta práctica no tiene curva de energía.', 'videocore'); ?></p>
+                <?php endif; ?>
+            </details>
+        </div>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * @param array<string, mixed> $timeline
+     */
+    private function render_filmstrip(array $timeline): string
+    {
+        $segments = is_array($timeline['segments'] ?? null) ? $timeline['segments'] : [];
+        $duration = (float) ($timeline['duration'] ?? 0);
+        if ($segments === [] || $duration <= 0) {
+            return '<p>' . esc_html__('Esta práctica no tiene segmentos para mostrar.', 'videocore') . '</p>';
+        }
+
+        $pieces = [];
+        $cursor = 0.0;
+        $count = count($segments);
+        foreach ($segments as $index => $segment) {
+            $start = (float) $segment['start'];
+            $slot = (float) $segment['slot'];
+            if ($start > $cursor + 0.02) {
+                $pieces[] = $this->film_gap($cursor, $start, $duration);
+            }
+            $width = max(0, ($slot - $start) / $duration * 100);
+            $pieces[] = '<button type="button" class="videocore-film__seg" style="width:' . esc_attr((string) round($width, 4)) . '%"'
+                . ' data-index="' . esc_attr((string) $index) . '"'
+                . ' data-id="' . esc_attr((string) $segment['id']) . '"'
+                . ' data-start="' . esc_attr((string) $start) . '"'
+                . ' data-end="' . esc_attr((string) $segment['end']) . '"'
+                . ' data-layout-end="' . esc_attr((string) $slot) . '"'
+                . ' data-duration="' . esc_attr((string) $segment['duration']) . '"'
+                . ' data-url="' . esc_url((string) $segment['url']) . '"'
+                . ' data-total="' . esc_attr((string) $count) . '"'
+                . ' aria-pressed="false">'
+                . '<span class="videocore-film__id">' . esc_html((string) $segment['id']) . '</span>'
+                . '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 7v10l8-5-8-5z"/></svg>'
+                . '</button>';
+            $cursor = $slot;
+        }
+        if ($duration > $cursor + 0.02) {
+            $pieces[] = $this->film_gap($cursor, $duration, $duration);
+        }
+
+        $scale = '';
+        $ticks = 5;
+        for ($i = 0; $i < $ticks; $i++) {
+            $at = $duration * ($i / ($ticks - 1));
+            $label = $i === 0
+                ? sprintf(__('Inicio %s', 'videocore'), $this->format_clock($at))
+                : ($i === $ticks - 1
+                    ? sprintf(__('Fin %s', 'videocore'), $this->format_clock($at))
+                    : $this->format_clock($at));
+            $scale .= '<span style="left:' . esc_attr((string) round($i / ($ticks - 1) * 100, 4)) . '%">' . esc_html($label) . '</span>';
+        }
+
+        return '<div class="videocore-film" style="--vc-seconds:' . esc_attr((string) round($duration, 3)) . '">'
+            . '<div class="videocore-film__toolbar"><button type="button" class="videocore-results__btn" id="videocore-film-zoom" aria-pressed="false">' . esc_html__('Ampliar escala', 'videocore') . '</button></div>'
+            . '<div class="videocore-film__scroll" id="videocore-film" tabindex="0" aria-label="' . esc_attr__('Secuencia de la práctica', 'videocore') . '">'
+            . '<div class="videocore-film__track" role="list">' . implode('', $pieces) . '</div>'
+            . '<div class="videocore-film__scale" aria-hidden="true">' . $scale . '</div>'
+            . '</div></div>';
+    }
+
+    private function film_gap(float $from, float $to, float $duration): string
+    {
+        $width = max(0, ($to - $from) / $duration * 100);
+
+        return '<span class="videocore-film__gap" style="width:' . esc_attr((string) round($width, 4)) . '%" title="' . esc_attr__('Intervalo sin movimiento detectado', 'videocore') . '"></span>';
     }
 
     /**
@@ -522,10 +773,15 @@ final class VideoCore_Practice
 
         $empty = [
             'message' => '',
+            'detail' => false,
             'student' => null,
             'expert' => null,
             'chart' => null,
-            'segments' => [],
+            'narrative' => '',
+            'detail_url' => '',
+            'general_url' => '',
+            'timeline' => null,
+            'expert_timeline' => null,
         ];
 
         $job = isset($_GET['job']) ? sanitize_text_field((string) wp_unslash($_GET['job'])) : '';
@@ -536,7 +792,8 @@ final class VideoCore_Practice
             return $this->results_view;
         }
 
-        $student = $this->person_summary($job, __('Estudiante', 'videocore'), true);
+        $detail = isset($_GET['vista']) && sanitize_key((string) wp_unslash($_GET['vista'])) === 'detalle';
+        $student = $this->person_summary($job, __('Estudiante', 'videocore'));
         if ($student === null) {
             $empty['message'] = __('Esta práctica todavía no tiene el gráfico de gestos.', 'videocore');
             $this->results_view = $empty;
@@ -546,7 +803,7 @@ final class VideoCore_Practice
 
         $expert_id = $this->expert_job_id();
         $expert = $expert_id !== null
-            ? $this->person_summary($expert_id, __('Experto', 'videocore'), false)
+            ? $this->person_summary($expert_id, __('Experto', 'videocore'))
             : null;
 
         $chart = [
@@ -575,10 +832,15 @@ final class VideoCore_Practice
 
         $this->results_view = [
             'message' => '',
+            'detail' => $detail,
             'student' => $student,
             'expert' => $expert,
             'chart' => $chart,
-            'segments' => $student['segments'],
+            'narrative' => $this->narrative($student, $expert),
+            'detail_url' => $this->results_link($job, true),
+            'general_url' => $this->results_link($job, false),
+            'timeline' => $detail ? $this->timeline($job) : null,
+            'expert_timeline' => $this->usable_timeline($detail ? $expert_id : null),
         ];
 
         return $this->results_view;
@@ -587,7 +849,7 @@ final class VideoCore_Practice
     /**
      * @return array<string, mixed>|null
      */
-    private function person_summary(string $job_id, string $label, bool $with_segments): ?array
+    private function person_summary(string $job_id, string $label): ?array
     {
         $job_dir = VideoCore_Config::gesture_jobs_dir() . '/' . $job_id;
         if (!is_dir($job_dir)) {
@@ -641,21 +903,199 @@ final class VideoCore_Practice
             $valleys[] = [round(((int) $valley['x']) / $fps, 3), round((float) $valley['y'], 5)];
         }
 
-        $segments = $with_segments ? $this->segment_tiles($job_id, $job_dir) : [];
-        $moves = $with_segments ? count($segments) : $this->segment_count($job_dir);
+        $moves = $this->segment_count($job_dir);
         $seconds = ($last_frame + 1) / $fps;
 
         return [
             'label' => $label,
             'clock' => $this->format_clock($seconds),
+            'seconds' => (int) round($seconds),
+            'moves' => $moves,
             'moves_label' => sprintf(
                 _n('%d movimiento', '%d movimientos', $moves, 'videocore'),
                 $moves,
             ),
             'points' => $points,
             'valleys' => $valleys,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $student
+     * @param array<string, mixed>|null $expert
+     */
+    private function narrative(array $student, ?array $expert): string
+    {
+        $text = sprintf(
+            __('Tu práctica presenta una duración de %1$d segundos y %2$d movimientos detectados.', 'videocore'),
+            (int) $student['seconds'],
+            (int) $student['moves'],
+        );
+        if ($expert === null) {
+            return $text . ' ' . __('No hay una referencia experta disponible para comparar.', 'videocore');
+        }
+
+        $timeDelta = (int) $student['seconds'] - (int) $expert['seconds'];
+        $moveDelta = (int) $student['moves'] - (int) $expert['moves'];
+        if ($timeDelta === 0 && $moveDelta === 0) {
+            return $text . ' ' . __('La duración y el número de movimientos coinciden con la referencia experta. Puedes explorar la secuencia para revisar la ejecución.', 'videocore');
+        }
+
+        $parts = [];
+        if ($timeDelta === 0) {
+            $parts[] = __('la duración coincide con la referencia', 'videocore');
+        } else {
+            $parts[] = sprintf(
+                $timeDelta > 0
+                    ? _n('se registró %d segundo adicional', 'se registraron %d segundos adicionales', abs($timeDelta), 'videocore')
+                    : _n('la duración es %d segundo menor', 'la duración es %d segundos menor', abs($timeDelta), 'videocore'),
+                abs($timeDelta),
+            );
+        }
+        if ($moveDelta === 0) {
+            $parts[] = __('el número de movimientos coincide', 'videocore');
+        } else {
+            $parts[] = sprintf(
+                $moveDelta > 0
+                    ? _n('se registró %d movimiento adicional', 'se registraron %d movimientos adicionales', abs($moveDelta), 'videocore')
+                    : _n('hay %d movimiento menos', 'hay %d movimientos menos', abs($moveDelta), 'videocore'),
+                abs($moveDelta),
+            );
+        }
+
+        return $text . ' ' . sprintf(
+            __('Respecto a la referencia experta, %1$s y %2$s. Explora la secuencia para identificar las diferencias entre las ejecuciones.', 'videocore'),
+            $parts[0],
+            $parts[1],
+        );
+    }
+
+    private function results_link(string $job, bool $detail): string
+    {
+        $args = ['job' => $job];
+        if ($detail) {
+            $args['vista'] = 'detalle';
+        }
+
+        return add_query_arg($args, $this->results_url());
+    }
+
+    /**
+     * @param array<string, mixed> $segment
+     */
+    private function expert_segment_label(array $segment): string
+    {
+        $id = (string) ($segment['id'] ?? '');
+        $index = (int) ($segment['index'] ?? 0);
+        $name = self::EXPERT_SEGMENT_NAMES[$index] ?? '';
+        if ($name === '') {
+            return $id;
+        }
+
+        return $id . ' - ' . $name;
+    }
+
+    /**
+     * @return array{duration: float, full_url: string, segments: list<array<string, mixed>>}|null
+     */
+    private function timeline(string $job_id): ?array
+    {
+        $job_dir = VideoCore_Config::gesture_jobs_dir() . '/' . $job_id;
+        if (!is_dir($job_dir)) {
+            return null;
+        }
+
+        $signals = $this->signals_file($job_dir);
+        $until = $signals !== null ? $this->recorte_final($signals) : null;
+        $fps = $this->video_fps($this->timing_video($job_dir));
+        $status = $this->read_status($job_dir);
+        $entries = is_array($status) ? ($status['segment_files'] ?? []) : [];
+        $clips = [];
+        if (is_array($entries)) {
+            foreach ($entries as $entry) {
+                if (!is_array($entry)) {
+                    continue;
+                }
+                $relative = (string) ($entry['relative'] ?? '');
+                $name = (string) ($entry['name'] ?? basename($relative));
+                if ($relative === '' || str_contains($relative, '..') || !is_readable($job_dir . '/' . $relative)) {
+                    continue;
+                }
+                if (preg_match('/f(\d+)-(\d+)/', $name, $matches) !== 1) {
+                    continue;
+                }
+                $start = (int) $matches[1];
+                $end = (int) $matches[2];
+                if ($until !== null && $start > $until) {
+                    continue;
+                }
+                if ($until !== null && $end > $until) {
+                    $end = $until;
+                }
+                if ($end < $start) {
+                    continue;
+                }
+                $clips[] = ['start' => $start, 'end' => $end, 'relative' => $relative];
+            }
+        }
+        usort($clips, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
+
+        $segments = [];
+        foreach ($clips as $position => $clip) {
+            $next = $clips[$position + 1]['start'] ?? null;
+            $startSeconds = $clip['start'] / $fps;
+            $fileEnd = $startSeconds + (($clip['end'] - $clip['start'] + 1) / $fps);
+            $slot = $next !== null ? min($fileEnd, $next / $fps) : $fileEnd;
+            $index = $position + 1;
+            $segments[] = [
+                'id' => 'S' . $index,
+                'index' => $index,
+                'start' => round($clip['start'] / $fps, 3),
+                'end' => round($clip['end'] / $fps, 3),
+                'slot' => round($slot, 3),
+                'duration' => round(($clip['end'] - $clip['start'] + 1) / $fps, 3),
+                'url' => $this->media_url($job_id, $clip['relative']),
+            ];
+        }
+
+        $lastFrame = $until;
+        if ($lastFrame === null && $clips !== []) {
+            $lastFrame = $clips[array_key_last($clips)]['end'];
+        }
+        $duration = $lastFrame === null ? 0.0 : ($lastFrame + 1) / $fps;
+
+        return [
+            'duration' => round($duration, 3),
+            'full_url' => $this->full_video_url($job_id, $job_dir, $status),
             'segments' => $segments,
         ];
+    }
+
+    /**
+     * @param array<string, mixed>|null $status
+     */
+    private function full_video_url(string $job_id, string $job_dir, ?array $status): string
+    {
+        $relative = is_array($status) ? (string) ($status['trimmed_relative'] ?? '') : '';
+        if ($relative === '' || str_contains($relative, '..') || !is_readable($job_dir . '/' . $relative)) {
+            return '';
+        }
+
+        return $this->media_url($job_id, $relative);
+    }
+
+    private function media_url(string $job_id, string $relative): string
+    {
+        return add_query_arg(
+            [
+                'action' => 'videocore_gesture_download',
+                'job_id' => $job_id,
+                'path' => $relative,
+                'inline' => '1',
+                'nonce' => wp_create_nonce(self::NONCE_ACTION),
+            ],
+            admin_url('admin-ajax.php'),
+        );
     }
 
     private function expert_job_id(): ?string
@@ -748,47 +1188,20 @@ final class VideoCore_Practice
         return $fps;
     }
 
-    /**
-     * @return list<array{label: string, url: string}>
-     */
-    private function segment_tiles(string $job_id, string $job_dir): array
+    private function usable_timeline(?string $job_id): ?array
     {
-        $status = $this->read_status($job_dir);
-        $entries = is_array($status) ? ($status['segment_files'] ?? []) : [];
-        $tiles = [];
-        if (!is_array($entries)) {
-            return [];
+        if ($job_id === null) {
+            return null;
+        }
+        $timeline = $this->timeline($job_id);
+        if ($timeline === null) {
+            return null;
+        }
+        if ($timeline['segments'] === [] && $timeline['full_url'] === '') {
+            return null;
         }
 
-        foreach ($entries as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-            $relative = (string) ($entry['relative'] ?? '');
-            $name = (string) ($entry['name'] ?? basename($relative));
-            if ($relative === '' || !is_readable($job_dir . '/' . $relative)) {
-                continue;
-            }
-            $number = count($tiles) + 1;
-            if (preg_match('/seg_(\d+)/', $name, $matches) === 1) {
-                $number = (int) $matches[1];
-            }
-            $tiles[] = [
-                'label' => sprintf(__('Gesto %d', 'videocore'), $number),
-                'url' => add_query_arg(
-                    [
-                        'action' => 'videocore_gesture_download',
-                        'job_id' => $job_id,
-                        'path' => $relative,
-                        'inline' => '1',
-                        'nonce' => wp_create_nonce(self::NONCE_ACTION),
-                    ],
-                    admin_url('admin-ajax.php'),
-                ),
-            ];
-        }
-
-        return $tiles;
+        return $timeline;
     }
 
     private function segment_count(string $job_dir): int
