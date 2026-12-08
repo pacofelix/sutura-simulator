@@ -20,6 +20,30 @@
     font-size: 1.8rem;
 }
 
+.videocore-practice.videocore-practice--login {
+    padding: 1.5rem 0 2rem;
+}
+
+.videocore-practice.videocore-practice--login p {
+    margin: 0 0 0.9rem;
+    color: var(--vc-text);
+    line-height: 1.5;
+}
+
+.videocore-practice.videocore-practice--login a,
+.videocore-practice.videocore-practice--login a:hover,
+.videocore-practice.videocore-practice--login a:focus {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-radius: 8px;
+    background: #245da0;
+    color: #fff;
+    font-weight: 650;
+    text-decoration: none;
+}
+
 .videocore-practice__lead,
 .videocore-practice__hint,
 .videocore-practice__status {

@@ -118,8 +118,10 @@ final class VideoCore_Practice
 
         if (has_shortcode($post->post_content, 'videocore_practice')) {
             wp_enqueue_style('videocore-practice');
-            wp_enqueue_script('videocore-practice');
-            wp_localize_script('videocore-practice', 'videoCorePractice', $this->frontend_config());
+            if (is_user_logged_in()) {
+                wp_enqueue_script('videocore-practice');
+                wp_localize_script('videocore-practice', 'videoCorePractice', $this->frontend_config());
+            }
         }
 
         if (has_shortcode($post->post_content, 'videocore_practice_results')) {
@@ -317,13 +319,15 @@ final class VideoCore_Practice
                         </a>
                     <?php endforeach; ?>
                 </nav>
-                <?php if (is_user_logged_in()) : ?>
-                    <p class="videocore-shell__account">
+                <p class="videocore-shell__account">
+                    <?php if (is_user_logged_in()) : ?>
                         <span><?php echo esc_html(wp_get_current_user()->display_name); ?></span>
                         <a href="<?php echo esc_url(get_edit_profile_url()); ?>"><?php esc_html_e('Perfil', 'videocore'); ?></a>
                         <a href="<?php echo esc_url(wp_logout_url(get_permalink($post) ?: home_url('/'))); ?>"><?php esc_html_e('Cerrar sesión', 'videocore'); ?></a>
-                    </p>
-                <?php endif; ?>
+                    <?php else : ?>
+                        <a href="<?php echo esc_url(wp_login_url(get_permalink($post) ?: home_url('/'))); ?>"><?php esc_html_e('Iniciar sesión', 'videocore'); ?></a>
+                    <?php endif; ?>
+                </p>
             </div>
         </header>
         <?php
@@ -383,6 +387,17 @@ final class VideoCore_Practice
      */
     public function render_practice(array|string $atts = []): string
     {
+        if (!is_user_logged_in()) {
+            $login_url = wp_login_url(get_permalink() ?: home_url('/'));
+
+            return sprintf(
+                '<div class="videocore-practice videocore-practice--login"><p>%s</p><p><a href="%s">%s</a></p></div>',
+                esc_html__('Debes iniciar sesión para practicar.', 'videocore'),
+                esc_url($login_url),
+                esc_html__('Iniciar sesión', 'videocore'),
+            );
+        }
+
         ob_start();
         ?>
         <div class="videocore-practice" id="videocore-practice" data-state="idle">

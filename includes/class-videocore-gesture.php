@@ -912,6 +912,12 @@ final class VideoCore_Gesture
     {
         check_ajax_referer(self::NONCE_ACTION, 'nonce');
 
+        if (!is_user_logged_in()) {
+            wp_send_json_error([
+                'message' => __('Debes iniciar sesión para practicar.', 'videocore'),
+            ], 403);
+        }
+
         if (!VideoCore_Config::is_gesture_ready()) {
             wp_send_json_error([
                 'message' => __('Segmentación no disponible. Ejecuta install.sh en el plugin (MediaPipe).', 'videocore'),
