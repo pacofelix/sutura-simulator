@@ -1,0 +1,820 @@
+<style>
+/* =========================================================
+   LANDING PAGE — SIMULACIÓN DE SUTURA
+   Estilos encapsulados para Elementor
+   ========================================================= */
+
+#sutura-landing {
+  --primary: #123b55;
+  --primary-dark: #0b2a3d;
+  --secondary: #287b8d;
+  --accent: #3ca6a0;
+  --light: #f4f8fa;
+  --lighter: #f9fbfc;
+  --text: #1e2a31;
+  --muted: #66757d;
+  --white: #ffffff;
+  --border: #dce6ea;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+               Helvetica, Arial, sans-serif;
+  color: var(--text);
+  line-height: 1.6;
+  width: 100%;
+  overflow: hidden;
+}
+
+#sutura-landing *,
+#sutura-landing *::before,
+#sutura-landing *::after {
+  box-sizing: border-box;
+}
+
+#sutura-landing .container {
+  width: min(1180px, 90%);
+  margin: 0 auto;
+}
+
+/* HERO */
+
+#sutura-landing .hero {
+  min-height: 680px;
+  display: flex;
+  align-items: center;
+  position: relative;
+  background:
+    radial-gradient(circle at 85% 25%, rgba(60,166,160,.20), transparent 28%),
+    radial-gradient(circle at 65% 90%, rgba(40,123,141,.14), transparent 35%),
+    linear-gradient(135deg, #f8fbfc 0%, #edf5f7 100%);
+  padding: 90px 0 80px;
+}
+
+#sutura-landing .hero-grid {
+  display: grid;
+  grid-template-columns: 1.05fr .95fr;
+  align-items: center;
+  gap: 70px;
+}
+
+#sutura-landing .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  border-radius: 50px;
+  background: rgba(40,123,141,.09);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-bottom: 22px;
+}
+
+#sutura-landing .eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+#sutura-landing h1 {
+  font-size: clamp(40px, 4vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  color: var(--primary-dark);
+  margin: 0 0 25px;
+  font-weight: 750;
+}
+
+#sutura-landing .hero-highlight {
+  color: var(--secondary);
+}
+
+#sutura-landing .hero-copy {
+  font-size: 19px;
+  max-width: 650px;
+  color: var(--muted);
+  margin: 0 0 34px;
+  line-height: 1.65;
+}
+
+#sutura-landing .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  align-items: center;
+}
+
+#sutura-landing .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  border-radius: 9px;
+  padding: 15px 23px;
+  font-weight: 650;
+  font-size: 15px;
+  transition: all .25s ease;
+}
+
+#sutura-landing .btn-primary {
+  background: var(--primary);
+  color: white;
+  box-shadow: 0 10px 25px rgba(18,59,85,.18);
+}
+
+#sutura-landing .btn-primary:hover {
+  background: var(--primary-dark);
+  color: white;
+  transform: translateY(-2px);
+  box-shadow: 0 15px 30px rgba(18,59,85,.24);
+}
+
+#sutura-landing .btn-secondary {
+  color: var(--primary);
+  background: transparent;
+}
+
+#sutura-landing .btn-secondary:hover {
+  color: var(--secondary);
+  transform: translateX(3px);
+}
+
+/* VISUAL HERO */
+
+#sutura-landing .hero-visual {
+  position: relative;
+  min-height: 450px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+#sutura-landing .analysis-card {
+  width: 100%;
+  max-width: 470px;
+  background: rgba(255,255,255,.91);
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 22px;
+  padding: 25px;
+  box-shadow: 0 30px 70px rgba(16,60,80,.15);
+  backdrop-filter: blur(10px);
+  position: relative;
+  z-index: 2;
+}
+
+#sutura-landing .analysis-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+#sutura-landing .analysis-title {
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+#sutura-landing .status {
+  font-size: 12px;
+  padding: 5px 9px;
+  background: #e7f6f2;
+  color: #287666;
+  border-radius: 20px;
+  font-weight: 650;
+}
+
+#sutura-landing .video-placeholder {
+  height: 175px;
+  border-radius: 14px;
+  background:
+    linear-gradient(135deg, rgba(18,59,85,.9), rgba(40,123,141,.8));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+#sutura-landing .video-placeholder::before,
+#sutura-landing .video-placeholder::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.16);
+}
+
+#sutura-landing .video-placeholder::before {
+  width: 260px;
+  height: 260px;
+}
+
+#sutura-landing .video-placeholder::after {
+  width: 160px;
+  height: 160px;
+}
+
+#sutura-landing .play-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.95);
+  position: relative;
+  z-index: 2;
+}
+
+#sutura-landing .play-icon::after {
+  content: "";
+  position: absolute;
+  left: 23px;
+  top: 18px;
+  border-left: 17px solid var(--secondary);
+  border-top: 11px solid transparent;
+  border-bottom: 11px solid transparent;
+}
+
+#sutura-landing .metric-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+#sutura-landing .metric {
+  background: var(--light);
+  padding: 13px 10px;
+  border-radius: 10px;
+}
+
+#sutura-landing .metric strong {
+  display: block;
+  font-size: 17px;
+  color: var(--primary-dark);
+}
+
+#sutura-landing .metric span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+#sutura-landing .floating-tag {
+  position: absolute;
+  z-index: 3;
+  background: white;
+  border-radius: 10px;
+  padding: 11px 15px;
+  box-shadow: 0 12px 35px rgba(18,59,85,.13);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--primary);
+}
+
+#sutura-landing .tag-1 {
+  left: -15px;
+  top: 50px;
+}
+
+#sutura-landing .tag-2 {
+  right: -20px;
+  bottom: 55px;
+}
+
+/* INTRO */
+
+#sutura-landing .intro {
+  padding: 100px 0 85px;
+  background: white;
+}
+
+#sutura-landing .section-heading {
+  max-width: 720px;
+  margin: 0 auto 60px;
+  text-align: center;
+}
+
+#sutura-landing .section-heading h2 {
+  font-size: clamp(32px, 4vw, 45px);
+  line-height: 1.15;
+  letter-spacing: -.025em;
+  color: var(--primary-dark);
+  margin: 0 0 18px;
+}
+
+#sutura-landing .section-heading p {
+  color: var(--muted);
+  font-size: 17px;
+  margin: 0;
+}
+
+/* FLOW */
+
+#sutura-landing .flow-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+  position: relative;
+}
+
+#sutura-landing .flow-card {
+  padding: 30px 24px;
+  border-radius: 14px;
+  background: var(--lighter);
+  border: 1px solid var(--border);
+  position: relative;
+  transition: all .25s ease;
+}
+
+#sutura-landing .flow-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(18,59,85,.08);
+}
+
+#sutura-landing .flow-number {
+  width: 37px;
+  height: 37px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 22px;
+}
+
+#sutura-landing .flow-card h3 {
+  color: var(--primary-dark);
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+#sutura-landing .flow-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* USERS */
+
+#sutura-landing .users {
+  background: var(--light);
+  padding: 100px 0;
+}
+
+#sutura-landing .users-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+
+#sutura-landing .user-card {
+  background: white;
+  border-radius: 18px;
+  padding: 43px;
+  border: 1px solid var(--border);
+}
+
+#sutura-landing .user-icon {
+  width: 53px;
+  height: 53px;
+  border-radius: 13px;
+  background: rgba(40,123,141,.10);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 25px;
+  margin-bottom: 24px;
+}
+
+#sutura-landing .user-card h3 {
+  font-size: 25px;
+  margin: 0 0 13px;
+  color: var(--primary-dark);
+}
+
+#sutura-landing .user-card p {
+  color: var(--muted);
+  margin-bottom: 21px;
+}
+
+#sutura-landing .user-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#sutura-landing .user-list li {
+  padding: 8px 0;
+  color: #46545b;
+  font-size: 14px;
+}
+
+#sutura-landing .user-list li::before {
+  content: "✓";
+  color: var(--accent);
+  font-weight: bold;
+  margin-right: 10px;
+}
+
+/* CTA */
+
+#sutura-landing .cta-section {
+  background: var(--primary-dark);
+  color: white;
+  padding: 95px 0;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+#sutura-landing .cta-section::before {
+  content: "";
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  background: rgba(60,166,160,.13);
+  right: -170px;
+  top: -250px;
+}
+
+#sutura-landing .cta-section::after {
+  content: "";
+  position: absolute;
+  width: 350px;
+  height: 350px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.07);
+  left: -140px;
+  bottom: -230px;
+}
+
+#sutura-landing .cta-content {
+  position: relative;
+  z-index: 2;
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+#sutura-landing .cta-section h2 {
+  font-size: clamp(32px, 4vw, 47px);
+  line-height: 1.13;
+  margin: 0 0 18px;
+  letter-spacing: -.025em;
+}
+
+#sutura-landing .cta-section p {
+  color: rgba(255,255,255,.72);
+  max-width: 620px;
+  margin: 0 auto 30px;
+  font-size: 17px;
+}
+
+#sutura-landing .cta-section .btn {
+  background: white;
+  color: var(--primary-dark);
+  padding: 16px 28px;
+}
+
+#sutura-landing .cta-section .btn:hover {
+  background: #f0f7f8;
+  transform: translateY(-2px);
+}
+
+/* FOOT NOTE */
+
+#sutura-landing .project-note {
+  background: #081e2c;
+  color: rgba(255,255,255,.55);
+  text-align: center;
+  padding: 19px 20px;
+  font-size: 12px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+
+  #sutura-landing .hero {
+    padding: 65px 0;
+  }
+
+  #sutura-landing .hero-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+
+  #sutura-landing .hero-copy {
+    font-size: 17px;
+  }
+
+  #sutura-landing .hero-visual {
+    min-height: auto;
+  }
+
+  #sutura-landing .flow-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #sutura-landing .users-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+
+  #sutura-landing .hero {
+    padding-top: 55px;
+  }
+
+  #sutura-landing .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #sutura-landing .btn {
+    width: 100%;
+  }
+
+  #sutura-landing .analysis-card {
+    padding: 18px;
+  }
+
+  #sutura-landing .floating-tag {
+    display: none;
+  }
+
+  #sutura-landing .metric-row {
+    grid-template-columns: 1fr;
+  }
+
+  #sutura-landing .flow-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #sutura-landing .intro,
+  #sutura-landing .users,
+  #sutura-landing .cta-section {
+    padding: 70px 0;
+  }
+
+  #sutura-landing .user-card {
+    padding: 30px 25px;
+  }
+}
+
+#sutura-landing .analysis-card--hands {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+}
+#sutura-landing .hands-figure {
+  display: block;
+  width: 100%;
+  height: auto;
+}</style>
+
+
+<div id="sutura-landing">
+
+  <!-- =====================================================
+       HERO
+       ===================================================== -->
+
+  <section class="hero">
+    <div class="container hero-grid">
+
+      <div class="hero-content">
+
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          Simulación · Análisis · Retroalimentación
+        </div>
+
+        <h1>
+          Simulador de Sutura<br>
+          <span class="hero-highlight">Simple</span>
+        </h1>
+
+        <p class="hero-copy">
+          Una plataforma para analizar el desempeño durante la práctica
+          de sutura, transformar el video en información útil y apoyar
+          tanto el aprendizaje del estudiante como la evaluación docente.
+        </p>
+
+        <div class="hero-actions">
+
+          <!-- CAMBIAR URL POR LA PÁGINA DE CARGA -->
+          <a href="__PRACTICE_URL__" class="btn btn-primary">
+            Iniciar práctica
+            <span aria-hidden="true">→</span>
+          </a>
+
+          <a href="#como-funciona" class="btn btn-secondary">
+            ¿Cómo funciona? ↓
+          </a>
+
+        </div>
+      </div>
+
+
+      <!-- VISUAL DE ANÁLISIS -->
+
+      <div class="hero-visual">
+        <div class="analysis-card analysis-card--hands">
+          <img class="hands-figure" src="/wp-content/plugins/videocore/assets/home-manos.png" alt="Líneas de las manos en la práctica de sutura">
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+
+
+  <!-- =====================================================
+       PROCESO
+       ===================================================== -->
+
+  <section class="intro" id="como-funciona">
+
+    <div class="container">
+
+      <div class="section-heading">
+
+        <h2>
+          Tu práctica genera información que puede ayudarte a mejorar
+        </h2>
+
+        <p>
+          El sistema analiza el registro en video de la práctica de sutura
+          para obtener indicadores de desempeño y presentarlos de manera
+          comprensible para estudiantes y docentes.
+        </p>
+
+      </div>
+
+
+      <div class="flow-grid">
+
+        <div class="flow-card">
+          <div class="flow-number">1</div>
+          <h3>Realiza tu práctica</h3>
+          <p>
+            Ejecuta el ejercicio de sutura siguiendo las condiciones
+            establecidas para la actividad.
+          </p>
+        </div>
+
+        <div class="flow-card">
+          <div class="flow-number">2</div>
+          <h3>Carga el video</h3>
+          <p>
+            Envía el registro de tu práctica directamente desde
+            la plataforma.
+          </p>
+        </div>
+
+        <div class="flow-card">
+          <div class="flow-number">3</div>
+          <h3>Analizamos el desempeño</h3>
+          <p>
+            El sistema procesa el video y obtiene información sobre
+            distintos componentes de la ejecución.
+          </p>
+        </div>
+
+        <div class="flow-card">
+          <div class="flow-number">4</div>
+          <h3>Recibe retroalimentación</h3>
+          <p>
+            Consulta los resultados y utilízalos como apoyo para
+            identificar oportunidades de mejora.
+          </p>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+
+
+  <!-- =====================================================
+       ESTUDIANTES / DOCENTES
+       ===================================================== -->
+
+  <section class="users">
+
+    <div class="container">
+
+      <div class="section-heading">
+        <h2>Información para aprender y para enseñar</h2>
+
+        <p>
+          Los mismos datos pueden apoyar tanto la reflexión sobre
+          el desempeño individual como las decisiones docentes.
+        </p>
+      </div>
+
+
+      <div class="users-grid">
+
+        <!-- ESTUDIANTES -->
+
+        <div class="user-card">
+
+          <div class="user-icon">◎</div>
+
+          <h3>Para estudiantes</h3>
+
+          <p>
+            Convierte tu práctica en información que te permita
+            observar tu desempeño y orientar las siguientes sesiones.
+          </p>
+
+          <ul class="user-list">
+            <li>Visualiza indicadores de desempeño.</li>
+            <li>Identifica aspectos susceptibles de mejora.</li>
+            <li>Compara la evolución entre prácticas.</li>
+            <li>Recibe retroalimentación de tu ejercicio.</li>
+          </ul>
+
+        </div>
+
+
+        <!-- DOCENTES -->
+
+        <div class="user-card">
+
+          <div class="user-icon">◇</div>
+
+          <h3>Para docentes</h3>
+
+          <p>
+            Consulta los resultados de las prácticas para complementar
+            la observación y apoyar la toma de decisiones formativas.
+          </p>
+
+          <ul class="user-list">
+            <li>Revisa informes de desempeño.</li>
+            <li>Identifica patrones y dificultades.</li>
+            <li>Da seguimiento al proceso de aprendizaje.</li>
+            <li>Ajusta estrategias y actividades formativas.</li>
+          </ul>
+
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+
+
+  <!-- =====================================================
+       CTA FINAL
+       ===================================================== -->
+
+  <section class="cta-section">
+
+    <div class="container">
+
+      <div class="cta-content">
+
+        <h2>
+          Comienza con tu práctica
+        </h2>
+
+        <p>
+          Graba tu práctica de sutura para iniciar
+          el proceso de análisis y obtener retroalimentación sobre
+          tu desempeño.
+        </p>
+
+        <!-- CAMBIAR URL SI ES NECESARIO -->
+        <a href="__PRACTICE_URL__" class="btn">
+          Iniciar práctica →
+        </a>
+
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- =====================================================
+       NOTA DEL PROYECTO
+       ===================================================== -->
+
+  <div class="project-note">
+    Proyecto de investigación y desarrollo para el análisis
+    del desempeño en simulación de sutura.
+  </div>
+
+</div>
