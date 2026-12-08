@@ -406,11 +406,14 @@ final class VideoCore_Gesture
         }
 
         if ($ext !== 'mp4') {
-            if (!$this->transcode_upload_to_mp4($stored, $dest)) {
+            $detail = '';
+            if (!$this->transcode_upload_to_mp4($stored, $dest, $detail)) {
                 $this->delete_job_tree($job_dir);
-                wp_send_json_error([
-                    'message' => __('No se pudo preparar la grabación para el análisis.', 'videocore'),
-                ], 500);
+                $message = __('No se pudo preparar la grabación para el análisis.', 'videocore');
+                if ($detail !== '') {
+                    $message .= ' ' . $detail;
+                }
+                wp_send_json_error(['message' => $message], 500);
             }
             @unlink($stored);
         }
@@ -821,10 +824,13 @@ final class VideoCore_Gesture
         @rmdir($dir);
     }
 
-    private function transcode_upload_to_mp4(string $src, string $dst): bool
+    private function transcode_upload_to_mp4(string $src, string $dst, string &$detail = ''): bool
     {
+        $detail = '';
         $python = VideoCore_Config::python_binary();
         if ($python === '' || !is_readable($python)) {
+            $detail = __('Python del análisis no está disponible.', 'videocore');
+
             return false;
         }
 
@@ -843,17 +849,20 @@ final class VideoCore_Gesture
         ];
         $process = proc_open($command, $descriptors, $pipes, untrailingslashit(VideoCore_Config::python_dir()));
         if (!is_resource($process)) {
+            $detail = __('No se pudo iniciar la conversión.', 'videocore');
+
             return false;
         }
 
         fclose($pipes[0]);
         stream_set_blocking($pipes[1], false);
         stream_set_blocking($pipes[2], false);
+        $stderr = '';
         $start = time();
         $exit_code = 1;
         while (true) {
+            $stderr .= stream_get_contents($pipes[2]) ?: '';
             stream_get_contents($pipes[1]);
-            stream_get_contents($pipes[2]);
             $status = proc_get_status($process);
             if (!$status['running']) {
                 $exit_code = (int) $status['exitcode'];
@@ -864,13 +873,14 @@ final class VideoCore_Gesture
                 fclose($pipes[1]);
                 fclose($pipes[2]);
                 proc_close($process);
+                $detail = __('La conversión tardó demasiado.', 'videocore');
 
                 return false;
             }
             usleep(100000);
         }
+        $stderr .= stream_get_contents($pipes[2]) ?: '';
         stream_get_contents($pipes[1]);
-        stream_get_contents($pipes[2]);
         fclose($pipes[1]);
         fclose($pipes[2]);
         $closed = proc_close($process);
@@ -878,7 +888,24 @@ final class VideoCore_Gesture
             $exit_code = $closed;
         }
 
-        return $exit_code === 0 && is_file($dst) && (int) filesize($dst) > 32;
+        $ok = $exit_code === 0 && is_file($dst) && (int) filesize($dst) > 32;
+        if (!$ok) {
+            $detail = $this->transcode_failure_detail($stderr);
+        }
+
+        return $ok;
+    }
+
+    private function transcode_failure_detail(string $stderr): string
+    {
+        $lines = preg_split('/\R/', trim($stderr)) ?: [];
+        $lines = array_values(array_filter(array_map('trim', $lines), static fn (string $line): bool => $line !== ''));
+        $last = $lines === [] ? '' : (string) end($lines);
+        if ($last === '') {
+            return '';
+        }
+
+        return mb_substr($last, 0, 240);
     }
 
     private function assert_ajax_auth(): void

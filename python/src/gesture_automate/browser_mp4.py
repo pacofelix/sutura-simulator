@@ -68,9 +68,60 @@ def _sample_codec(moov: bytes) -> bytes | None:
 
 
 def _transcode_h264(src: Path, dst: Path) -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg and _ffmpeg_transcode(ffmpeg, src, dst):
+        return
+
+    errors: list[str] = []
+    for fourcc in ("avc1", "H264", "X264", "mp4v"):
+        try:
+            _opencv_transcode(src, dst, fourcc)
+            return
+        except RuntimeError as exc:
+            errors.append(str(exc))
+            dst.unlink(missing_ok=True)
+            if str(exc).startswith("No se pudo abrir") or str(exc).startswith("Tamaño"):
+                break
+    raise RuntimeError("; ".join(errors))
+
+
+def _ffmpeg_transcode(ffmpeg: str, src: Path, dst: Path) -> bool:
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-i",
+                str(src),
+                "-an",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(dst),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=170,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        dst.unlink(missing_ok=True)
+        return False
+    if result.returncode != 0 or not dst.is_file() or dst.stat().st_size < 32:
+        dst.unlink(missing_ok=True)
+        return False
+    return True
+
+
+def _opencv_transcode(src: Path, dst: Path, fourcc: str) -> None:
     cap = cv2.VideoCapture(str(src))
     if not cap.isOpened():
-        raise RuntimeError(f"No se pudo abrir {src}")
+        raise RuntimeError(f"No se pudo abrir {src.name}")
 
     fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0) or 30.0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -79,12 +130,12 @@ def _transcode_h264(src: Path, dst: Path) -> None:
     height -= height % 2
     if width < 2 or height < 2:
         cap.release()
-        raise RuntimeError(f"Tamaño de video no válido: {src}")
+        raise RuntimeError(f"Tamaño de video no válido: {width}x{height}")
 
-    writer = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*"avc1"), fps, (width, height))
+    writer = cv2.VideoWriter(str(dst), cv2.VideoWriter_fourcc(*fourcc), fps, (width, height))
     if not writer.isOpened():
         cap.release()
-        raise RuntimeError("OpenCV no pudo crear un MP4 H.264 (avc1)")
+        raise RuntimeError(f"OpenCV no pudo crear MP4 ({fourcc})")
 
     written = 0
     try:
