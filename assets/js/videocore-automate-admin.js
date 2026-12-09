@@ -342,26 +342,30 @@
                     h.textContent = d.label || '';
                     detail.appendChild(h);
 
-                    var manualRow = document.createElement('p');
-                    manualRow.className = 'videocore-automate-manual';
-                    var manualBtn = document.createElement('button');
-                    manualBtn.type = 'button';
-                    manualBtn.className = 'button';
-                    manualBtn.textContent = d.has_manual
-                        ? (cfg.i18n.manualAgain || 'Volver a calcular el método manual')
-                        : (cfg.i18n.manualRun || 'Calcular con el método manual');
-                    var manualHint = document.createElement('span');
-                    manualHint.className = 'description';
-                    manualHint.textContent = cfg.i18n.manualHint || '';
-                    manualRow.appendChild(manualBtn);
-                    manualRow.appendChild(document.createTextNode(' '));
-                    manualRow.appendChild(manualHint);
-                    detail.appendChild(manualRow);
+                    var manualBtn = null;
+                    var manualStatus = null;
+                    if (cfg.manualEnabled) {
+                        var manualRow = document.createElement('p');
+                        manualRow.className = 'videocore-automate-manual';
+                        manualBtn = document.createElement('button');
+                        manualBtn.type = 'button';
+                        manualBtn.className = 'button';
+                        manualBtn.textContent = d.has_manual
+                            ? (cfg.i18n.manualAgain || 'Volver a calcular el método manual')
+                            : (cfg.i18n.manualRun || 'Calcular con el método manual');
+                        var manualHint = document.createElement('span');
+                        manualHint.className = 'description';
+                        manualHint.textContent = cfg.i18n.manualHint || '';
+                        manualRow.appendChild(manualBtn);
+                        manualRow.appendChild(document.createTextNode(' '));
+                        manualRow.appendChild(manualHint);
+                        detail.appendChild(manualRow);
 
-                    var manualStatus = document.createElement('p');
-                    manualStatus.className = 'videocore-gesture-chart-status';
-                    manualStatus.hidden = true;
-                    detail.appendChild(manualStatus);
+                        manualStatus = document.createElement('p');
+                        manualStatus.className = 'videocore-gesture-chart-status';
+                        manualStatus.hidden = true;
+                        detail.appendChild(manualStatus);
+                    }
 
                     var notes = document.createElement('ul');
                     notes.className = 'videocore-automate-notes';
@@ -373,7 +377,7 @@
                     detail.appendChild(chartBox);
                     renderChart(chartBox, d.chart || {});
 
-                    manualBtn.addEventListener('click', function () {
+                    if (manualBtn) manualBtn.addEventListener('click', function () {
                         manualBtn.disabled = true;
                         manualStatus.hidden = false;
                         manualStatus.classList.remove('videocore-gesture-chart-status--error');

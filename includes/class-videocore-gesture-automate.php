@@ -15,6 +15,9 @@ final class VideoCore_Gesture_Automate
 
     private const ADMIN_NONCE = 'videocore_automate_admin';
 
+    /** El recálculo manual sigue en el código; esta bandera lo oculta y no lo ejecuta. */
+    private const MANUAL_VALLEYS_ENABLED = false;
+
     private static ?self $instance = null;
 
     public static function instance(): self
@@ -91,6 +94,7 @@ final class VideoCore_Gesture_Automate
             'batchNonce' => wp_create_nonce(self::NONCE_ACTION),
             'adminNonce' => wp_create_nonce(self::ADMIN_NONCE),
             'results' => $results,
+            'manualEnabled' => self::MANUAL_VALLEYS_ENABLED,
             'i18n' => [
                 'batchRunning' => __('Ejecutando… puede tardar mucho.', 'videocore'),
                 'batchEmpty' => __('Sin respuesta (timeout PHP/Apache). Revisa segmentos/ en uploads o usa el CLI.', 'videocore'),
@@ -311,6 +315,10 @@ final class VideoCore_Gesture_Automate
 
         check_ajax_referer(self::ADMIN_NONCE, 'nonce');
 
+        if (!self::MANUAL_VALLEYS_ENABLED) {
+            wp_send_json_error(['message' => __('El cálculo manual está desactivado.', 'videocore')], 403);
+        }
+
         $key = sanitize_text_field((string) ($_POST['result_key'] ?? ''));
         $resolved = $this->resolve_result_key($key);
         if ($resolved === null) {
@@ -371,7 +379,7 @@ final class VideoCore_Gesture_Automate
         $signals = $resolved['signals_path'];
         $store = VideoCore_Gesture_Store::instance();
         $manual = $this->manual_signals_path($signals);
-        $has_manual = is_readable($manual);
+        $has_manual = self::MANUAL_VALLEYS_ENABLED && is_readable($manual);
         if (!$has_manual) {
             $payload = $store->chart_payload_from_json_file(
                 $signals,
