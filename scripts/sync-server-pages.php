@@ -41,8 +41,15 @@ $results_id = ensure_page(
     '[videocore_practice_results]',
 );
 
+$profile_id = ensure_page(
+    'perfil',
+    'Perfil',
+    '[videocore_practice_history]',
+);
+
 update_option('videocore_practice_page_id', $practice_id);
 update_option('videocore_practice_results_page_id', $results_id);
+update_option('videocore_profile_page_id', $profile_id);
 
 $practice_url = (string) get_permalink($practice_id);
 $html = str_replace('__PRACTICE_URL__', esc_url($practice_url), $html);
@@ -97,6 +104,7 @@ flush_rewrite_rules(false);
 echo "Inicio actualizado (página {$front_id}).\n";
 echo "Práctica: {$practice_id} {$practice_url}\n";
 echo "Resultados: {$results_id} " . get_permalink($results_id) . "\n";
+echo "Perfil: {$profile_id} " . get_permalink($profile_id) . "\n";
 
 /**
  * @param array<mixed> $nodes

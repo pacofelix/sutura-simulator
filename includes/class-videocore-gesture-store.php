@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
  */
 final class VideoCore_Gesture_Store
 {
-    private const DB_VERSION = '2';
+    private const DB_VERSION = '3';
 
     private static ?self $instance = null;
 
@@ -26,6 +26,7 @@ final class VideoCore_Gesture_Store
 
     public function register_hooks(): void
     {
+        add_action('init', [$this, 'maybe_install_schema']);
         add_action('admin_init', [$this, 'maybe_install_schema']);
         add_action('admin_menu', [$this, 'register_menu'], 20);
         add_action('admin_init', [$this, 'maybe_export_csv']);
@@ -395,6 +396,132 @@ final class VideoCore_Gesture_Store
         ) {$charset};";
 
         dbDelta($sql_signals);
+
+        $practices = self::practices_table();
+        $sql_practices = "CREATE TABLE {$practices} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            job_id char(36) NOT NULL,
+            user_id bigint(20) unsigned NOT NULL,
+            created_at datetime NOT NULL,
+            completed_at datetime DEFAULT NULL,
+            duration_seconds int(10) unsigned DEFAULT NULL,
+            movement_count int(10) unsigned DEFAULT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY job_id (job_id),
+            KEY user_created (user_id, created_at)
+        ) {$charset};";
+
+        dbDelta($sql_practices);
+    }
+
+    public static function practices_table(): string
+    {
+        global $wpdb;
+
+        return $wpdb->prefix . 'videocore_practices';
+    }
+
+    public function begin_practice(string $job_id, int $user_id): void
+    {
+        global $wpdb;
+
+        if ($user_id <= 0 || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $job_id)) {
+            return;
+        }
+
+        $this->maybe_install_schema();
+        $wpdb->query(
+            $wpdb->prepare(
+                'INSERT INTO ' . self::practices_table() . ' (job_id, user_id, created_at) VALUES (%s, %d, %s)
+                ON DUPLICATE KEY UPDATE job_id = job_id',
+                $job_id,
+                $user_id,
+                current_time('mysql'),
+            ),
+        );
+    }
+
+    public function complete_practice(string $job_id, int $duration_seconds, int $movement_count): void
+    {
+        global $wpdb;
+
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $job_id)) {
+            return;
+        }
+
+        $this->maybe_install_schema();
+        $wpdb->query(
+            $wpdb->prepare(
+                'UPDATE ' . self::practices_table() . '
+                SET duration_seconds = %d, movement_count = %d, completed_at = IFNULL(completed_at, %s)
+                WHERE job_id = %s',
+                max(0, $duration_seconds),
+                max(0, $movement_count),
+                current_time('mysql'),
+                $job_id,
+            ),
+        );
+    }
+
+    /**
+     * @return list<array{job_id: string, created_at: string, duration_seconds: int, movement_count: int}>
+     */
+    public function practices_for_user(int $user_id): array
+    {
+        global $wpdb;
+
+        if ($user_id <= 0) {
+            return [];
+        }
+
+        $this->maybe_install_schema();
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT job_id, created_at, duration_seconds, movement_count
+                FROM ' . self::practices_table() . '
+                WHERE user_id = %d AND duration_seconds IS NOT NULL AND movement_count IS NOT NULL
+                ORDER BY created_at DESC',
+                $user_id,
+            ),
+            ARRAY_A,
+        );
+        if (!is_array($rows)) {
+            return [];
+        }
+
+        $practices = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $practices[] = [
+                'job_id' => (string) $row['job_id'],
+                'created_at' => (string) $row['created_at'],
+                'duration_seconds' => (int) $row['duration_seconds'],
+                'movement_count' => (int) $row['movement_count'],
+            ];
+        }
+
+        return $practices;
+    }
+
+    public function practice_owner(string $job_id): ?int
+    {
+        global $wpdb;
+
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $job_id)) {
+            return null;
+        }
+
+        $this->maybe_install_schema();
+        $owner = $wpdb->get_var(
+            $wpdb->prepare(
+                'SELECT user_id FROM ' . self::practices_table() . ' WHERE job_id = %s',
+                $job_id,
+            ),
+        );
+
+        return $owner === null ? null : (int) $owner;
     }
 
     public static function runs_table(): string

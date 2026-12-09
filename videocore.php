@@ -4,7 +4,7 @@
  * Plugin Name: VideoCore
  * Plugin URI: https://github.com/pacofelix/sutura-simulator
  * Description: Procesamiento de video MP4 headless. Incluye el núcleo Python embebido; extrae metadatos al subir videos.
- * Version: 1.2.24
+ * Version: 1.2.25
  * Author: Francisco Félix Galván
  * Requires at least: 6.0
  * Requires PHP: 8.1
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('VIDEOCORE_VERSION', '1.2.24');
+define('VIDEOCORE_VERSION', '1.2.25');
 define('VIDEOCORE_PLUGIN_FILE', __FILE__);
 define('VIDEOCORE_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('VIDEOCORE_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -47,7 +47,7 @@ function videocore_activate(): void
     wp_mkdir_p(VideoCore_Config::automate_segmentos_dir());
     wp_mkdir_p(VideoCore_Config::automate_outputs_dir());
     VideoCore_Gesture_Store::install_schema();
-    update_option('videocore_gesture_db_version', '2');
+    update_option('videocore_gesture_db_version', '3');
 }
 
 register_activation_hook(__FILE__, 'videocore_activate');

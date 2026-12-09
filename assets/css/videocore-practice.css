@@ -1118,3 +1118,82 @@ body.videocore-shell-page .entry-header {
         grid-column: 1 / -1;
     }
 }
+
+.videocore-history__layout {
+    display: grid;
+    grid-template-columns: minmax(16rem, 30%) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.videocore-history h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.05rem;
+    color: #0b2a3d;
+}
+
+.videocore-history__list ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.videocore-practice button.videocore-history__item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    width: 100%;
+    margin: 0 0 0.35rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid #d5dee6;
+    border-radius: 10px;
+    background: #fff;
+    color: #243746;
+    text-align: left;
+    font: inherit;
+    line-height: 1.35;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.videocore-practice button.videocore-history__item:hover,
+.videocore-practice button.videocore-history__item[aria-pressed="true"] {
+    border-color: #245da0;
+    background: #f4f8fc;
+    color: #243746;
+}
+
+.videocore-practice button.videocore-history__item[aria-pressed="true"] {
+    box-shadow: inset 3px 0 0 #245da0;
+}
+
+.videocore-history__metric {
+    color: #52616b;
+    font-size: 0.92rem;
+}
+
+.videocore-practice a.videocore-history__open {
+    display: inline-block;
+    margin: 0 0 0.9rem 0.15rem;
+    color: #245da0;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.videocore-practice a.videocore-history__open:hover {
+    color: #1a4678;
+    text-decoration: underline;
+}
+
+.videocore-history__chart {
+    position: relative;
+    height: min(440px, 58vh);
+    min-height: 280px;
+}
+
+@media (max-width: 800px) {
+    .videocore-history__layout {
+        grid-template-columns: 1fr;
+    }
+}

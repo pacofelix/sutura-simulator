@@ -621,6 +621,7 @@ final class VideoCore_Gesture
 
         wp_mkdir_p($automate_root . '/outputs');
         wp_mkdir_p($automate_root . '/segmentos');
+        VideoCore_Gesture_Store::instance()->begin_practice($job_id, get_current_user_id());
 
         $this->write_automate_status($status_file, [
             'state' => 'running',
@@ -690,6 +691,17 @@ final class VideoCore_Gesture
                 'url' => $this->download_url($job_id, $trimmed),
                 'name' => basename($trimmed),
             ]);
+        }
+
+        if (($status['state'] ?? '') === 'done') {
+            $metrics = VideoCore_Practice::instance()->metrics_for_job($job_id);
+            if ($metrics !== null) {
+                VideoCore_Gesture_Store::instance()->complete_practice(
+                    $job_id,
+                    $metrics['duration_seconds'],
+                    $metrics['movement_count'],
+                );
+            }
         }
 
         wp_send_json_success([
@@ -771,6 +783,10 @@ final class VideoCore_Gesture
         check_ajax_referer(self::NONCE_ACTION, 'nonce');
 
         $job_id = sanitize_text_field((string) ($_GET['job_id'] ?? ''));
+        if (!VideoCore_Practice::instance()->user_can_read_job($job_id)) {
+            status_header(403);
+            exit;
+        }
         $rel = sanitize_text_field((string) ($_GET['path'] ?? ''));
 
         try {

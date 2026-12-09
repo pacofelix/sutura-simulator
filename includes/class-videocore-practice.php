@@ -61,6 +61,7 @@ final class VideoCore_Practice
     {
         add_shortcode('videocore_practice', [$this, 'render_practice']);
         add_shortcode('videocore_practice_results', [$this, 'render_results']);
+        add_shortcode('videocore_practice_history', [$this, 'render_history']);
         add_action('wp_enqueue_scripts', [$this, 'register_assets']);
         add_action('wp_enqueue_scripts', [$this, 'maybe_enqueue_assets']);
         add_filter('body_class', [$this, 'shell_body_class']);
@@ -99,6 +100,14 @@ final class VideoCore_Practice
             VIDEOCORE_VERSION,
             true,
         );
+
+        wp_register_script(
+            'videocore-practice-history',
+            VIDEOCORE_PLUGIN_URL . 'assets/js/videocore-practice-history.js',
+            ['chartjs'],
+            VIDEOCORE_VERSION,
+            true,
+        );
     }
 
     public function maybe_enqueue_assets(): void
@@ -129,6 +138,13 @@ final class VideoCore_Practice
             $view = $this->results_view();
             if (!empty($view['detail']) && $view['student'] !== null) {
                 wp_enqueue_script('videocore-practice-results');
+            }
+        }
+
+        if (has_shortcode($post->post_content, 'videocore_practice_history')) {
+            wp_enqueue_style('videocore-practice');
+            if (is_user_logged_in()) {
+                wp_enqueue_script('videocore-practice-history');
             }
         }
     }
@@ -223,7 +239,8 @@ final class VideoCore_Practice
         }
 
         return has_shortcode($post->post_content, 'videocore_practice')
-            || has_shortcode($post->post_content, 'videocore_practice_results');
+            || has_shortcode($post->post_content, 'videocore_practice_results')
+            || has_shortcode($post->post_content, 'videocore_practice_history');
     }
 
     /**
@@ -237,7 +254,7 @@ final class VideoCore_Practice
             $ids[] = (int) $home->ID;
         }
 
-        foreach (['videocore_practice_page_id', 'videocore_practice_results_page_id'] as $option) {
+        foreach (['videocore_practice_page_id', 'videocore_practice_results_page_id', 'videocore_profile_page_id'] as $option) {
             $id = (int) get_option($option);
             if ($id > 0) {
                 $ids[] = $id;
@@ -322,7 +339,7 @@ final class VideoCore_Practice
                 <p class="videocore-shell__account">
                     <?php if (is_user_logged_in()) : ?>
                         <span><?php echo esc_html(wp_get_current_user()->display_name); ?></span>
-                        <a href="<?php echo esc_url(get_edit_profile_url()); ?>"><?php esc_html_e('Perfil', 'videocore'); ?></a>
+                        <a href="<?php echo esc_url($this->page_url('videocore_profile_page_id', 'perfil')); ?>"><?php esc_html_e('Perfil', 'videocore'); ?></a>
                         <a href="<?php echo esc_url(wp_logout_url(get_permalink($post) ?: home_url('/'))); ?>"><?php esc_html_e('Cerrar sesión', 'videocore'); ?></a>
                     <?php else : ?>
                         <a href="<?php echo esc_url(wp_login_url(get_permalink($post) ?: home_url('/'))); ?>"><?php esc_html_e('Iniciar sesión', 'videocore'); ?></a>
@@ -472,6 +489,116 @@ final class VideoCore_Practice
         <?php
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * @param array<string, string>|string $atts
+     */
+    public function render_history(array|string $atts = []): string
+    {
+        if (!is_user_logged_in()) {
+            $login_url = wp_login_url(get_permalink() ?: home_url('/'));
+
+            return sprintf(
+                '<div class="videocore-practice videocore-practice--login"><p>%s</p><p><a href="%s">%s</a></p></div>',
+                esc_html__('Debes iniciar sesión para ver tu historial.', 'videocore'),
+                esc_url($login_url),
+                esc_html__('Iniciar sesión', 'videocore'),
+            );
+        }
+
+        $rows = VideoCore_Gesture_Store::instance()->practices_for_user(get_current_user_id());
+        $chrono = array_reverse($rows);
+        $chart = [];
+        $date_format = get_option('date_format') . ' ' . get_option('time_format');
+        foreach ($chrono as $row) {
+            $moment = date_create_immutable($row['created_at'], wp_timezone());
+            $chart[] = [
+                'label' => wp_date($date_format, $moment instanceof DateTimeImmutable ? $moment->getTimestamp() : time()),
+                'seconds' => $row['duration_seconds'],
+                'moves' => $row['movement_count'],
+            ];
+        }
+        $selected = $chart === [] ? 0 : count($chart) - 1;
+
+        ob_start();
+        ?>
+        <div class="videocore-practice videocore-history" id="videocore-history">
+            <h1 class="videocore-practice__title"><?php esc_html_e('Tu historial', 'videocore'); ?></h1>
+            <p class="videocore-practice__lead"><?php esc_html_e('Cada punto es una práctica terminada. El tiempo y los movimientos van en escalas distintas y no indican si la ejecución fue mejor o peor.', 'videocore'); ?></p>
+            <div class="videocore-history__layout">
+                <aside class="videocore-history__list" aria-label="<?php esc_attr_e('Prácticas', 'videocore'); ?>">
+                    <h2><?php esc_html_e('Prácticas', 'videocore'); ?></h2>
+                    <?php if ($rows === []) : ?>
+                        <p><?php esc_html_e('Todavía no hay prácticas terminadas.', 'videocore'); ?></p>
+                    <?php else : ?>
+                        <ol>
+                            <?php foreach ($rows as $index => $row) : ?>
+                                <?php $point = count($rows) - 1 - $index; ?>
+                                <li>
+                                    <button type="button" class="videocore-history__item" data-index="<?php echo esc_attr((string) $point); ?>" aria-pressed="<?php echo $point === $selected ? 'true' : 'false'; ?>">
+                                        <strong><?php echo esc_html($chart[$point]['label']); ?></strong>
+                                        <span class="videocore-history__metric"><?php echo esc_html($this->format_clock((float) $row['duration_seconds'])); ?></span>
+                                        <span class="videocore-history__metric"><?php echo esc_html(sprintf(_n('%d movimiento', '%d movimientos', $row['movement_count'], 'videocore'), $row['movement_count'])); ?></span>
+                                    </button>
+                                    <a class="videocore-history__open" href="<?php echo esc_url($this->comparison_url($row['job_id'])); ?>"><?php esc_html_e('Ver resultados', 'videocore'); ?></a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ol>
+                    <?php endif; ?>
+                </aside>
+                <section class="videocore-history__progress" aria-label="<?php esc_attr_e('Progreso', 'videocore'); ?>">
+                    <h2><?php esc_html_e('Progreso', 'videocore'); ?></h2>
+                    <?php if ($chart === []) : ?>
+                        <p><?php esc_html_e('El gráfico aparecerá cuando termines una práctica.', 'videocore'); ?></p>
+                    <?php else : ?>
+                        <div class="videocore-history__chart">
+                            <canvas id="videocore-history-chart" aria-label="<?php esc_attr_e('Curvas de tiempo y movimientos de tus prácticas', 'videocore'); ?>"></canvas>
+                        </div>
+                        <script type="application/json" id="videocore-history-data"><?php echo wp_json_encode(['points' => $chart, 'selected' => $selected]); ?></script>
+                    <?php endif; ?>
+                </section>
+            </div>
+        </div>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * @return array{duration_seconds: int, movement_count: int}|null
+     */
+    public function metrics_for_job(string $job_id): ?array
+    {
+        $summary = $this->person_summary($job_id, __('Estudiante', 'videocore'));
+        if ($summary === null) {
+            return null;
+        }
+
+        return [
+            'duration_seconds' => (int) $summary['seconds'],
+            'movement_count' => (int) $summary['moves'],
+        ];
+    }
+
+    public function user_can_read_job(string $job_id): bool
+    {
+        if (!is_user_logged_in()) {
+            return false;
+        }
+        if (current_user_can('manage_options')) {
+            return true;
+        }
+        if (str_starts_with($job_id, self::EXPERT_JOB_PREFIX)) {
+            return true;
+        }
+
+        $owner = VideoCore_Gesture_Store::instance()->practice_owner($job_id);
+        if ($owner === null) {
+            return true;
+        }
+
+        return $owner === get_current_user_id();
     }
 
     /**
@@ -802,6 +929,13 @@ final class VideoCore_Practice
         $job = isset($_GET['job']) ? sanitize_text_field((string) wp_unslash($_GET['job'])) : '';
         if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $job)) {
             $empty['message'] = __('No hay una práctica para mostrar.', 'videocore');
+            $this->results_view = $empty;
+
+            return $this->results_view;
+        }
+
+        if (!$this->user_can_read_job($job)) {
+            $empty['message'] = __('No puedes ver esta práctica.', 'videocore');
             $this->results_view = $empty;
 
             return $this->results_view;
