@@ -835,7 +835,7 @@ final class VideoCore_Gesture
         }
 
         $command = sprintf(
-            'cd %s && %s -m gesture_automate.browser_mp4 %s %s',
+            'cd %s && %s -m gesture_automate.browser_mp4 --for-analysis %s %s',
             escapeshellarg(untrailingslashit(VideoCore_Config::python_dir())),
             escapeshellarg($python),
             escapeshellarg($src),

@@ -556,8 +556,11 @@ final class VideoCore_Gesture_Automate
 
         $key = hash('sha256', $abs . '|' . (string) filemtime($abs) . '|' . (string) filesize($abs));
         $dst = $dir . '/' . $key . '.mp4';
-        if (is_file($dst) && is_readable($dst) && (int) filesize($dst) > 32) {
+        if ($this->cached_mp4_is_playable($dst)) {
             return $dst;
+        }
+        if (is_file($dst)) {
+            @unlink($dst);
         }
 
         $lock = fopen($dst . '.lock', 'c');
@@ -566,18 +569,18 @@ final class VideoCore_Gesture_Automate
         }
         flock($lock, LOCK_EX);
         try {
-            if (is_file($dst) && is_readable($dst) && (int) filesize($dst) > 32) {
+            if ($this->cached_mp4_is_playable($dst)) {
                 return $dst;
             }
             $partial = $dst . '.partial';
-            if (!$this->transcode_browser_mp4($abs, $partial)) {
+            if (!$this->transcode_browser_mp4($abs, $partial) || !$this->mp4_is_browser_playable($partial)) {
                 @unlink($partial);
 
                 return null;
             }
             @chmod($partial, 0644);
             if (!@rename($partial, $dst)) {
-                return is_readable($partial) ? $partial : null;
+                return $this->mp4_is_browser_playable($partial) ? $partial : null;
             }
 
             return $dst;
@@ -642,6 +645,85 @@ final class VideoCore_Gesture_Automate
         }
 
         return $exit_code === 0 && is_file($dst) && (int) filesize($dst) > 32;
+    }
+
+    private function cached_mp4_is_playable(string $path): bool
+    {
+        return is_file($path) && is_readable($path) && (int) filesize($path) > 32 && $this->mp4_is_browser_playable($path);
+    }
+
+    /**
+     * H.264 o HEVC con el átomo moov antes de mdat. Chrome y Firefox no reproducen mp4v.
+     */
+    private function mp4_is_browser_playable(string $path): bool
+    {
+        $fh = fopen($path, 'rb');
+        if ($fh === false) {
+            return false;
+        }
+
+        $size = filesize($path);
+        if ($size === false || $size < 32) {
+            fclose($fh);
+
+            return false;
+        }
+
+        $moov_at = null;
+        $moov_size = 0;
+        $mdat_at = null;
+        $pos = 0;
+        $size = (int) $size;
+        while ($pos + 8 <= $size) {
+            if (fseek($fh, $pos) !== 0) {
+                break;
+            }
+            $header = fread($fh, 8);
+            if (!is_string($header) || strlen($header) < 8) {
+                break;
+            }
+            $box = unpack('Nsize', substr($header, 0, 4));
+            $box_size = (int) ($box['size'] ?? 0);
+            $type = substr($header, 4, 4);
+            $header_len = 8;
+            if ($box_size === 1) {
+                $extended = fread($fh, 8);
+                if (!is_string($extended) || strlen($extended) < 8) {
+                    break;
+                }
+                $wide = unpack('Nhi/Nlo', $extended);
+                $box_size = ((int) $wide['hi'] << 32) + (int) $wide['lo'];
+                $header_len = 16;
+            }
+            if ($box_size < $header_len || $pos + $box_size > $size) {
+                break;
+            }
+            if ($type === 'moov') {
+                $moov_at = $pos;
+                $moov_size = $box_size;
+            } elseif ($type === 'mdat' && $mdat_at === null) {
+                $mdat_at = $pos;
+            }
+            $pos += $box_size;
+        }
+
+        $moov = '';
+        if ($moov_at !== null && $moov_size > 0 && fseek($fh, $moov_at) === 0) {
+            $read = fread($fh, $moov_size);
+            $moov = is_string($read) ? $read : '';
+        }
+        fclose($fh);
+
+        if ($moov_at === null || $mdat_at === null || $moov_at > $mdat_at || $moov === '') {
+            return false;
+        }
+
+        $idx = strpos($moov, 'stsd');
+        if ($idx === false || $idx + 20 > strlen($moov)) {
+            return false;
+        }
+
+        return in_array(substr($moov, $idx + 16, 4), ['avc1', 'avc3', 'hvc1', 'hev1'], true);
     }
 
     private function stream_media_file(string $abs, string $mime, bool $inline): void

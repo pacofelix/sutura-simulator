@@ -1,8 +1,8 @@
 """Convierte un MP4 a H.264 con el índice al inicio, para <video> del navegador.
 
 OpenCV escribe los segmentos como MPEG-4 Part 2 (mp4v) y deja el átomo ``moov``
-al final. Chrome y Safari no decodifican mp4v, y sin ``moov`` al inicio tampoco
-pueden arrancar la reproducción.
+al final. Safari reproduce mp4v; Chrome y Firefox no. Sin ``moov`` al inicio
+tampoco pueden arrancar la reproducción.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ _BROWSER_CODECS = {b"avc1", b"avc3", b"hvc1", b"hev1"}
 _CONTAINERS = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts", b"dinf", b"udta"}
 
 
-def ensure_browser_mp4(src: Path, dst: Path) -> None:
+def ensure_browser_mp4(src: Path, dst: Path, *, allow_mp4v: bool = False) -> None:
     src = src.resolve()
     if not src.is_file():
         raise FileNotFoundError(src)
@@ -36,8 +36,10 @@ def ensure_browser_mp4(src: Path, dst: Path) -> None:
         import os
 
         os.close(fd)
-        _transcode_h264(src, tmp)
+        _transcode_h264(src, tmp, allow_mp4v=allow_mp4v)
         _faststart_inplace(tmp)
+        if not allow_mp4v and not _is_browser_ready(tmp):
+            raise RuntimeError("El MP4 no quedó en H.264 con el índice al inicio")
         tmp.replace(dst)
     except Exception:
         tmp.unlink(missing_ok=True)
@@ -67,22 +69,65 @@ def _sample_codec(moov: bytes) -> bytes | None:
     return moov[idx + 16 : idx + 20]
 
 
-def _transcode_h264(src: Path, dst: Path) -> None:
-    ffmpeg = shutil.which("ffmpeg")
+def _ffmpeg_binary() -> str | None:
+    import os
+
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    for candidate in ("/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"):
+        if os.access(candidate, os.X_OK):
+            return candidate
+    try:
+        import imageio_ffmpeg
+
+        bundled = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        bundled = ""
+    if bundled and os.access(bundled, os.X_OK):
+        return bundled
+    return None
+
+
+def _codec_of(path: Path) -> bytes | None:
+    try:
+        data = path.read_bytes()
+        boxes = _top_boxes(data)
+    except (OSError, ValueError):
+        return None
+    moov = next((box for box in boxes if box[0] == b"moov"), None)
+    if moov is None:
+        return None
+    return _sample_codec(data[moov[1] : moov[1] + moov[2]])
+
+
+def _transcode_h264(src: Path, dst: Path, *, allow_mp4v: bool = False) -> None:
+    ffmpeg = _ffmpeg_binary()
     if ffmpeg and _ffmpeg_transcode(ffmpeg, src, dst):
-        return
+        _faststart_inplace(dst)
+        if allow_mp4v or _is_browser_ready(dst):
+            return
+        dst.unlink(missing_ok=True)
 
     errors: list[str] = []
-    for fourcc in ("avc1", "H264", "X264", "mp4v"):
+    codecs = ("avc1", "H264", "X264", "mp4v") if allow_mp4v else ("avc1", "H264", "X264")
+    for fourcc in codecs:
         try:
             _opencv_transcode(src, dst, fourcc)
-            return
+            _faststart_inplace(dst)
         except RuntimeError as exc:
             errors.append(str(exc))
             dst.unlink(missing_ok=True)
             if str(exc).startswith("No se pudo abrir") or str(exc).startswith("Tamaño"):
                 break
-    raise RuntimeError("; ".join(errors))
+            continue
+        if allow_mp4v or _is_browser_ready(dst):
+            return
+        codec = _codec_of(dst)
+        label = codec.decode("ascii", "replace") if codec else fourcc
+        errors.append(f"OpenCV escribió {label}, pero Chrome y Firefox no lo reproducen")
+        dst.unlink(missing_ok=True)
+    raise RuntimeError("; ".join(errors) or "No se pudo crear un MP4 H.264")
 
 
 def _ffmpeg_transcode(ffmpeg: str, src: Path, dst: Path) -> bool:
@@ -255,9 +300,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="MP4 reproducible en el navegador")
     parser.add_argument("src")
     parser.add_argument("dst")
+    parser.add_argument(
+        "--for-analysis",
+        action="store_true",
+        help="Permite mp4v. Solo para el video que analizará OpenCV, no para el navegador.",
+    )
     args = parser.parse_args(argv)
     try:
-        ensure_browser_mp4(Path(args.src), Path(args.dst))
+        ensure_browser_mp4(Path(args.src), Path(args.dst), allow_mp4v=args.for_analysis)
     except Exception as exc:
         print(str(exc), file=sys.stderr)
         return 1

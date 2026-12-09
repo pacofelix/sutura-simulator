@@ -75,7 +75,7 @@ fi
 
 PY=".venv/bin/python"
 "$PY" -m pip install --upgrade pip
-"$PY" -m pip install opencv-python-headless pydantic numpy "mediapipe>=0.10.14,<=0.10.21" scipy matplotlib Pillow
+"$PY" -m pip install opencv-python-headless pydantic numpy "mediapipe>=0.10.14,<=0.10.21" scipy matplotlib Pillow imageio-ffmpeg
 "$PY" -m pip install 'numpy>=1.26,<2.0' 'pandas>=2.2,<2.3' 'openpyxl>=3.1' \
   || echo "→ (opcional) pandas/openpyxl no instalados — sin Excel; JSON + MySQL siguen disponibles"
 "$PY" -m pip install -e .
