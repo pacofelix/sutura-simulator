@@ -353,12 +353,7 @@
                         manualBtn.textContent = d.has_manual
                             ? (cfg.i18n.manualAgain || 'Volver a calcular el método manual')
                             : (cfg.i18n.manualRun || 'Calcular con el método manual');
-                        var manualHint = document.createElement('span');
-                        manualHint.className = 'description';
-                        manualHint.textContent = cfg.i18n.manualHint || '';
                         manualRow.appendChild(manualBtn);
-                        manualRow.appendChild(document.createTextNode(' '));
-                        manualRow.appendChild(manualHint);
                         detail.appendChild(manualRow);
 
                         manualStatus = document.createElement('p');

@@ -15,8 +15,8 @@ final class VideoCore_Gesture_Automate
 
     private const ADMIN_NONCE = 'videocore_automate_admin';
 
-    /** El recálculo manual sigue en el código; esta bandera lo oculta y no lo ejecuta. */
-    private const MANUAL_VALLEYS_ENABLED = false;
+    /** Enciende el botón y la curva del recálculo manual. */
+    private const MANUAL_VALLEYS_ENABLED = true;
 
     private static ?self $instance = null;
 
@@ -109,7 +109,6 @@ final class VideoCore_Gesture_Automate
                 'manualRun' => __('Calcular con el método manual', 'videocore'),
                 'manualAgain' => __('Volver a calcular el método manual', 'videocore'),
                 'manualBusy' => __('Calculando los valles manuales…', 'videocore'),
-                'manualHint' => __('Usa la energía ya guardada de este video. No sustituye el análisis ni los segmentos.', 'videocore'),
                 'cropLine' => __('Inicio de la pausa', 'videocore'),
             ],
         ]);
